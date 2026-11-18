@@ -17,6 +17,7 @@ import {
   type CursorPositionHandle,
 } from "./CursorPosition.tsx";
 import "./editor.css";
+import { useEditorFullscreen } from "./useEditorFullscreen.ts";
 import { LayerList } from "./LayerList.tsx";
 import { EditorIcon } from "./EditorIcon.tsx";
 import type { RectangleBounds } from "../core/geometry.ts";
@@ -63,6 +64,10 @@ export interface LayoutEditorProps {
   selectToolLabel?: string;
   drawRectangleLabel?: string;
   gridLabel?: string;
+  undoLabel?: string;
+  redoLabel?: string;
+  fullscreenLabel?: string;
+  exitFullscreenLabel?: string;
   ref?: Ref<LayoutEditorHandle>;
   className?: string;
   style?: CSSProperties;
@@ -84,10 +89,16 @@ export function LayoutEditor({
   selectToolLabel = "Select",
   drawRectangleLabel = "Draw rectangle",
   gridLabel = "Grid",
+  undoLabel = "Undo",
+  redoLabel = "Redo",
+  fullscreenLabel = "Full screen",
+  exitFullscreenLabel = "Exit full screen",
   ref,
   className,
   style,
 }: LayoutEditorProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const fullscreen = useEditorFullscreen(root);
   const [showGrid, setShowGrid] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -270,11 +281,34 @@ export function LayoutEditor({
   );
   return (
     <div
+      ref={root}
+      data-fullscreen={fullscreen.active || undefined}
       className={["le-editor", className].filter(Boolean).join(" ")}
       style={style}
       onKeyDown={key}
     >
       <div className="le-editor__toolbar">
+        <button
+          className="le-editor__icon-button"
+          type="button"
+          disabled={!history.canUndo}
+          onClick={undo}
+          aria-label={undoLabel}
+          title={undoLabel}
+        >
+          <EditorIcon name="undo" />
+        </button>
+        <button
+          className="le-editor__icon-button"
+          type="button"
+          disabled={!history.canRedo}
+          onClick={redo}
+          aria-label={redoLabel}
+          title={redoLabel}
+        >
+          <EditorIcon name="redo" />
+        </button>
+        <span className="le-editor__tool-divider" aria-hidden="true" />
         <button
           type="button"
           aria-pressed={tool === "select"}
@@ -310,6 +344,23 @@ export function LayoutEditor({
           }}
         >
           {gridLabel}
+        </button>
+        <button
+          className="le-editor__icon-button le-editor__fullscreen"
+          data-fullscreen-toggle
+          type="button"
+          disabled={fullscreen.pending}
+          aria-pressed={fullscreen.active}
+          aria-label={fullscreen.active ? exitFullscreenLabel : fullscreenLabel}
+          title={fullscreen.active ? exitFullscreenLabel : fullscreenLabel}
+          onClick={() => {
+            cancelInteractions();
+            void fullscreen.toggle();
+          }}
+        >
+          <EditorIcon
+            name={fullscreen.active ? "exitFullscreen" : "fullscreen"}
+          />
         </button>
       </div>
       <div

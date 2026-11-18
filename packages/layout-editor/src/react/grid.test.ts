@@ -5,6 +5,7 @@ import {
 } from "../core/geometry.ts";
 import { expect, test } from "vitest";
 import {
+  gridLevels,
   snapPosition,
   visibleGridSpacing,
   resizeRectangleBounds,
@@ -134,4 +135,14 @@ test("Alt resizing across the opposite corner still clamps to a positive size", 
     expect(next.width).toBeGreaterThanOrEqual(2);
     expect(next.height).toBeGreaterThanOrEqual(2);
   }
+});
+
+test("fit-to-screen zoom retains ten-unit minor lines between hundred-unit major lines", () => {
+  const grid = gridLevels(0.539);
+  expect(grid.major).toBe(100);
+  expect(grid.minor).toBe(10);
+  expect(grid.minorOpacity).toBeGreaterThan(0);
+  expect(grid.minorOpacity).toBeLessThan(0.65);
+  expect(gridLevels(0.01).minorOpacity).toBe(0);
+  expect(snapPosition({ x: 14, y: 26 })).toEqual({ x: 10, y: 30 });
 });

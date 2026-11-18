@@ -1,16 +1,13 @@
 import { useRef, useState } from "react";
-import { LayoutEditor, type LayoutEditorHandle } from "../src/react/index.ts";
+import { LayoutEditor } from "../src/react/index.ts";
 import { exampleDocument } from "./example.ts";
 import { useDocumentFiles } from "./useDocumentFiles.ts";
 import { DemoIcon } from "./DemoIcon.tsx";
 
 export function App() {
-  const editor = useRef<LayoutEditorHandle>(null);
-  const [history, setHistory] = useState({ canUndo: false, canRedo: false });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const files = useDocumentFiles(exampleDocument, () => {
-    setHistory({ canUndo: false, canRedo: false });
     setSelectedId(null);
   });
   const selected = files.document.elements.find(
@@ -71,29 +68,12 @@ export function App() {
           <DemoIcon name="export" />
           JSON dışa aktar
         </button>
-        <span className="action-divider" aria-hidden="true" />
-        <button
-          disabled={!history.canUndo}
-          onClick={() => editor.current?.undo()}
-        >
-          <DemoIcon name="undo" />
-          Geri al
-        </button>
-        <button
-          disabled={!history.canRedo}
-          onClick={() => editor.current?.redo()}
-        >
-          <DemoIcon name="redo" />
-          Yinele
-        </button>
       </div>
       <section className="workspace" aria-label="Plan önizlemesi">
         <LayoutEditor
           key={files.opened.key}
           initialDocument={files.opened.document}
-          ref={editor}
           onDocumentChange={files.change}
-          onHistoryChange={setHistory}
           onSelectionChange={setSelectedId}
           positionMessages={{
             title: "Özellikler",
@@ -129,6 +109,10 @@ export function App() {
           selectToolLabel="Seç"
           fitToScreenLabel="Ekrana sığdır"
           zoomLabel="Yakınlaştırma"
+          undoLabel="Geri al"
+          redoLabel="Yinele"
+          fullscreenLabel="Tam ekran"
+          exitFullscreenLabel="Tam ekrandan çık"
           gridLabel="Izgara"
           drawRectangleLabel="Dikdörtgen çiz"
           label="Sahne, perde, üç alan ve döndürülmüş giriş içeren örnek salon planı"

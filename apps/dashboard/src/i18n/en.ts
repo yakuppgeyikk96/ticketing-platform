@@ -241,6 +241,8 @@ export const en: Messages<typeof tr> = {
         "Drawings are not saved yet. Leaving this page discards your changes.",
       readOnly: "This version is displayed in read-only mode.",
       undo: "Undo",
+      fullscreen: "Full screen",
+      exitFullscreen: "Exit full screen",
       redo: "Redo",
       modifierHint: "Alt/Option: snap while drawing, moving and resizing.",
       grid: "Grid",

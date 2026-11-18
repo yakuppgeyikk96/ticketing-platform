@@ -1,6 +1,5 @@
 import {
   useRef,
-  useId,
   useState,
   useCallback,
   useImperativeHandle,
@@ -18,7 +17,7 @@ import { useRectangleDraw, type DrawnRectangle } from "./useRectangleDraw.ts";
 import type { RectangleBounds } from "../core/geometry.ts";
 import { useRectangleRotate } from "./useRectangleRotate.ts";
 import { useRectangleResize } from "./useRectangleResize.ts";
-import { visibleGridSpacing } from "./grid.ts";
+import { Grid } from "./Grid.tsx";
 import { documentViewportBounds } from "./viewport.ts";
 import { useEdgePan } from "./useEdgePan.ts";
 
@@ -73,7 +72,6 @@ export function Scene({
   onRotate,
   onZoomChange,
 }: Props) {
-  const gridId = useId();
   const svgRef = useRef<SVGSVGElement>(null);
   const previewRef = useRef<SVGRectElement>(null);
   const drawing = useRectangleDraw(svgRef, previewRef, (bounds) =>
@@ -264,33 +262,7 @@ export function Scene({
         />
       )}
       {interaction && showGrid && (
-        <>
-          <defs>
-            <pattern
-              id={gridId}
-              width={visibleGridSpacing(zoom)}
-              height={visibleGridSpacing(zoom)}
-              patternUnits="userSpaceOnUse"
-            >
-              <path
-                d={`M ${visibleGridSpacing(zoom)} 0 H 0 V ${visibleGridSpacing(zoom)}`}
-                fill="none"
-                stroke="var(--le-border, #cbd5e1)"
-                strokeWidth={1 / zoom}
-              />
-            </pattern>
-          </defs>
-          <rect
-            x={0}
-            y={0}
-            width={document.width}
-            height={document.height}
-            fill={`url(#${gridId})`}
-            pointerEvents="none"
-            aria-hidden="true"
-            data-editor-grid
-          />
-        </>
+        <Grid width={document.width} height={document.height} zoom={zoom} />
       )}
       {document.elements.map((element) => (
         <Rectangle

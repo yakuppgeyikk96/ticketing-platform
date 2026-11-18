@@ -1,7 +1,15 @@
 export function EditorIcon({
   name,
 }: {
-  name: "rectangle" | "delete" | "selection" | "draw";
+  name:
+    | "rectangle"
+    | "delete"
+    | "selection"
+    | "draw"
+    | "undo"
+    | "redo"
+    | "fullscreen"
+    | "exitFullscreen";
 }) {
   return (
     <svg
@@ -16,6 +24,14 @@ export function EditorIcon({
       aria-hidden="true"
       focusable="false"
     >
+      {name === "undo" && <path d="m8 4-5 5 5 5M3 9h11a6 6 0 0 1 0 12" />}
+      {name === "redo" && <path d="m16 4 5 5-5 5m5-5H10a6 6 0 0 0 0 12" />}
+      {name === "fullscreen" && (
+        <path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6" />
+      )}
+      {name === "exitFullscreen" && (
+        <path d="M3 9h6V3m6 0v6h6M9 21v-6H3m18 0h-6v6" />
+      )}
       {name === "rectangle" && (
         <>
           <rect x="4" y="5" width="16" height="14" rx="2" />

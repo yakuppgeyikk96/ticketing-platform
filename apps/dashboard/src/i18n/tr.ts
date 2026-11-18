@@ -236,6 +236,8 @@ export const tr = {
         "Çizimler henüz kaydedilmiyor. Sayfadan ayrıldığınızda değişiklikler silinir.",
       readOnly: "Bu sürüm salt okunur olarak görüntüleniyor.",
       undo: "Geri al",
+      fullscreen: "Tam ekran",
+      exitFullscreen: "Tam ekrandan çık",
       redo: "Yinele",
       modifierHint:
         "Alt/Option: çizerken, taşırken ve boyutlandırırken hizala.",

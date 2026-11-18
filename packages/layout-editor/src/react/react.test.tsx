@@ -312,3 +312,21 @@ test("localized layer controls disable only the directions beyond the drawing or
     4,
   );
 });
+
+test("the editor owns localized icon history and fullscreen controls without host controls", () => {
+  const html = renderToStaticMarkup(
+    <LayoutEditor
+      initialDocument={document()}
+      label="Editor"
+      undoLabel="Geri al"
+      redoLabel="Yinele"
+      fullscreenLabel="Tam ekran"
+      exitFullscreenLabel="Tam ekrandan çık"
+    />,
+  );
+  assert.match(html, /disabled="" aria-label="Geri al" title="Geri al"/);
+  assert.match(html, /disabled="" aria-label="Yinele" title="Yinele"/);
+  assert.include(html, 'aria-label="Tam ekran"');
+  assert.include(html, 'data-fullscreen-toggle="true"');
+  assert.include(html, "<svg");
+});

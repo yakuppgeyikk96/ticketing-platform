@@ -51,6 +51,8 @@ export function useLayoutHistory(
   }
   return {
     document: history.present,
+    canUndo: history.past.length > 0,
+    canRedo: history.future.length > 0,
     duplicate: (id: string, newId: string) =>
       publish(
         commitDocument(

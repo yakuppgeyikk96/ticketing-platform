@@ -29,6 +29,10 @@ test("editable drafts open the real editor with version dimensions and a persist
   expect(html).toContain('width="1600" height="900"');
   expect(html).toContain("Çizimler henüz kaydedilmiyor");
   expect(html).toContain("Dikdörtgen çiz");
+  expect(html).toContain('aria-label="Geri al"');
+  expect(html).toContain('aria-label="Yinele"');
+  expect(html).toContain('aria-label="Tam ekran"');
+  expect(html).not.toContain(">Geri al</button>");
   expect(html).toContain("Henüz öğe yok.");
   expect(html).not.toContain("Sahne");
 });

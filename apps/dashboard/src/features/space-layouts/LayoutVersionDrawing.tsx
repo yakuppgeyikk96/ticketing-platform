@@ -1,13 +1,8 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { SpaceLayoutVersion } from "@ticketing/contracts";
 import type { LayoutDocument } from "@ticketing/layout-editor";
-import {
-  LayoutEditor,
-  LayoutPreview,
-  type LayoutEditorHandle,
-} from "@ticketing/layout-editor/react";
+import { LayoutEditor, LayoutPreview } from "@ticketing/layout-editor/react";
 import { useTranslation } from "react-i18next";
-import { Button } from "../../components/Button.tsx";
 import styles from "./LayoutVersionDrawing.module.css";
 
 interface Props {
@@ -19,8 +14,6 @@ interface Props {
 /** The API has no drawing data yet; each version starts with an empty document. */
 export function LayoutVersionDrawing({ version, label, canEdit }: Props) {
   const { t } = useTranslation();
-  const editor = useRef<LayoutEditorHandle>(null);
-  const [history, setHistory] = useState({ canUndo: false, canRedo: false });
   const [document] = useState<LayoutDocument>(() => ({
     formatVersion: 1,
     width: version.width,
@@ -34,35 +27,17 @@ export function LayoutVersionDrawing({ version, label, canEdit }: Props) {
         {t(editable ? "layouts.editor.localOnly" : "layouts.editor.readOnly")}
       </p>
       {editable && (
-        <div className={styles.actions}>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={!history.canUndo}
-            onClick={() => editor.current?.undo()}
-          >
-            {t("layouts.editor.undo")}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={!history.canRedo}
-            onClick={() => editor.current?.redo()}
-          >
-            {t("layouts.editor.redo")}
-          </Button>
-          <span className={styles.hint}>
-            {t("layouts.editor.modifierHint")}
-          </span>
-        </div>
+        <p className={styles.hint}>{t("layouts.editor.modifierHint")}</p>
       )}
       <div className={styles.workspace}>
         {editable ? (
           <LayoutEditor
-            ref={editor}
             initialDocument={document}
             label={label}
-            onHistoryChange={setHistory}
+            undoLabel={t("layouts.editor.undo")}
+            redoLabel={t("layouts.editor.redo")}
+            fullscreenLabel={t("layouts.editor.fullscreen")}
+            exitFullscreenLabel={t("layouts.editor.exitFullscreen")}
             gridLabel={t("layouts.editor.grid")}
             fitToScreenLabel={t("layouts.editor.fitToScreen")}
             zoomLabel={t("layouts.editor.zoom")}

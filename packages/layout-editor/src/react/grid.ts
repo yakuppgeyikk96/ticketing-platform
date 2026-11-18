@@ -26,7 +26,7 @@ export function snapPosition(
 export function visibleGridSpacing(zoom: number) {
   return (
     GRID_SIZE *
-    Math.pow(10, Math.max(0, Math.ceil(Math.log10(6 / (GRID_SIZE * zoom)))))
+    Math.pow(10, Math.max(1, Math.ceil(Math.log10(6 / (GRID_SIZE * zoom)))))
   );
 }
 
@@ -70,4 +70,15 @@ export function resizeRectangleBounds(
     x: fixed.x + to.x - from.x,
     y: fixed.y + to.y - from.y,
   });
+}
+
+/** Major lines remain readable; minor lines fade before becoming a dense texture. */
+export function gridLevels(zoom: number) {
+  const major = visibleGridSpacing(zoom);
+  const minor = major / 10;
+  return {
+    major,
+    minor,
+    minorOpacity: Math.min(0.45, Math.max(0, (minor * zoom - 2) / 8)),
+  };
 }

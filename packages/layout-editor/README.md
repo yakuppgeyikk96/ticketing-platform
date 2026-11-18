@@ -10,7 +10,7 @@ React SVG editor.
 - `src/react/`: TSX components and hooks connecting the core to SVG, pointer
   interaction, selection and the position panel.
 - `demo/`: an example React application. It supplies sample data, localized text,
-  history buttons and document-change callbacks; editing behavior stays in the
+  document-change callbacks; editing behavior stays in the
   library.
 
 Import core functions from `@ticketing/layout-editor` and React components from
@@ -209,8 +209,8 @@ operation accepts the source ID, a caller-supplied new ID and an optional offset
 
 The Grid toolbar toggle is initially off; `gridLabel` localizes it. It only
 shows/hides grid lines and does not enable snapping. Grid lines cover the document
-boundary and follow the document origin through pan/zoom; when zoomed out, only
-coarser lines are shown to avoid a dense pattern. Visibility is local view state
+boundary and follow the document origin through pan/zoom; when zoomed out,
+major lines stay readable, with fainter minor lines between them. Visibility is local view state
 and does not dirty the document or enter history.
 
 Hold Alt/Option while drawing, moving a shape or resizing for temporary 10-unit
@@ -240,3 +240,22 @@ connect the aligned bounds. Guides update with edge-pan and modifier changes,
 and disappear when Alt is released or the gesture completes/cancels. They remain
 transient SVG state, outside documents and history. The aligned final move is
 one undoable edit; drawing and resizing retain their existing grid behavior.
+
+Undo and redo are built into the editor toolbar as icon buttons, disabled when
+history has no corresponding step. Hosts may still subscribe to `onHistoryChange`
+or use the ref API, but no external history toolbar is required. `undoLabel` and
+`redoLabel` provide accessible names and tooltips.
+
+The fullscreen icon expands the same editor instance, retaining the document,
+selection, undo history and zoom. `fullscreenLabel` and `exitFullscreenLabel`
+localize its accessible names. Native fullscreen is preferred; if unavailable or
+rejected, a viewport overlay provides the same workspace with background scrolling
+locked and keyboard focus contained. Escape or the exit icon leaves fullscreen;
+focus returns to the toggle after Escape. Resizing is handled by the existing
+viewport observer; Fit to screen can be used after entering fullscreen.
+
+Grid major lines are spaced at least 100 drawing units apart, adapting when zoomed
+farther out. Minor lines divide each major interval into ten parts (10 units at
+typical working zooms, including 53.9%). They fade out only when closer than two
+CSS pixels, avoiding a dense texture at extreme zoom-out. Grid spacing does not
+change snapping's 10-unit base step.
