@@ -232,8 +232,12 @@ export const tr = {
   },
   layouts: {
     editor: {
-      localOnly:
-        "Çizimler henüz kaydedilmiyor. Sayfadan ayrıldığınızda değişiklikler silinir.",
+      save: "Kaydet",
+      saving: "Kaydediliyor…",
+      unsaved: "Kaydedilmemiş değişiklikler",
+      saved: "Kaydedildi",
+      saveConflict:
+        "Bu sürüm değişti. Yerel çiziminiz açık. Güncel sürümü görmek için sayfayı yenileyebilirsiniz. kaydedilmemiş değişiklikler kaybolur.",
       readOnly: "Bu sürüm salt okunur olarak görüntüleniyor.",
       undo: "Geri al",
       fullscreen: "Tam ekran",

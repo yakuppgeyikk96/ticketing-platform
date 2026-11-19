@@ -5,6 +5,7 @@ import {
   spaceLayoutVersionResponseSchema,
   type CreateSpaceLayoutInput,
   type CreateSpaceLayoutResponse,
+  type SaveSpaceLayoutDocumentInput,
   type SpaceLayoutsResponse,
   type SpaceLayoutVersionResponse,
 } from "@ticketing/contracts";
@@ -73,6 +74,16 @@ export async function createSpaceLayout(
   });
 }
 
+function versionPath(
+  organizationId: string,
+  venueId: string,
+  spaceId: string,
+  layoutId: string,
+  versionId: string,
+): string {
+  return `${layoutsBase(organizationId, venueId, spaceId)}/${layoutId}/versions/${versionId}`;
+}
+
 export async function getSpaceLayoutVersion(
   organizationId: string,
   venueId: string,
@@ -81,11 +92,33 @@ export async function getSpaceLayoutVersion(
   versionId: string,
 ): Promise<SpaceLayoutVersionResponse> {
   return await request(
-    `${layoutsBase(organizationId, venueId, spaceId)}/${layoutId}/versions/${versionId}`,
+    versionPath(organizationId, venueId, spaceId, layoutId, versionId),
     {
       response: spaceLayoutVersionResponseSchema,
     },
   );
+}
+
+export async function saveSpaceLayoutDocument(
+  organizationId: string,
+  venueId: string,
+  spaceId: string,
+  layoutId: string,
+  versionId: string,
+  body: SaveSpaceLayoutDocumentInput,
+): Promise<SpaceLayoutVersionResponse> {
+  const path = versionPath(
+    organizationId,
+    venueId,
+    spaceId,
+    layoutId,
+    versionId,
+  );
+  return await request(`${path}/document`, {
+    method: "PUT",
+    response: spaceLayoutVersionResponseSchema,
+    body,
+  });
 }
 
 export function spaceLayoutVersionQuery(

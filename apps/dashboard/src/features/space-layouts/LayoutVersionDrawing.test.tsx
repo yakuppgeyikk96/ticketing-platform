@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { SpaceLayoutVersion } from "@ticketing/contracts";
 import { LayoutVersionDrawing } from "./LayoutVersionDrawing.tsx";
@@ -18,9 +18,10 @@ function version(status: SpaceLayoutVersion["status"]): SpaceLayoutVersion {
   };
 }
 
-test("editable drafts open the real editor with version dimensions and a persistence notice", () => {
+test("editable drafts open the real editor with version dimensions and a disabled save button", () => {
   const html = renderToStaticMarkup(
     <LayoutVersionDrawing
+      onSave={vi.fn()}
       version={version("draft")}
       label="Salon planı"
       canEdit
@@ -29,7 +30,7 @@ test("editable drafts open the real editor with version dimensions and a persist
   expect(html).toContain('class="le-editor');
   expect(html).toContain('aria-label="Salon planı"');
   expect(html).toContain('width="1600" height="900"');
-  expect(html).toContain("Çizimler henüz kaydedilmiyor");
+  expect(html).toMatch(/<button[^>]*disabled[^>]*>Kaydet<\/button>/);
   expect(html).toContain("Dikdörtgen çiz");
   expect(html).toContain('aria-label="Geri al"');
   expect(html).toContain('aria-label="Yinele"');
@@ -43,6 +44,7 @@ test("published and archived versions have no editor or editing controls", () =>
   for (const status of ["published", "archived"] as const) {
     const html = renderToStaticMarkup(
       <LayoutVersionDrawing
+        onSave={vi.fn()}
         version={version(status)}
         label="Salt okunur plan"
         canEdit
@@ -58,6 +60,7 @@ test("published and archived versions have no editor or editing controls", () =>
 test("users without edit permission see only a preview even for a draft", () => {
   const html = renderToStaticMarkup(
     <LayoutVersionDrawing
+      onSave={vi.fn()}
       version={version("draft")}
       label="Plan"
       canEdit={false}
@@ -67,3 +70,42 @@ test("users without edit permission see only a preview even for a draft", () => 
   expect(html).not.toContain('class="le-editor');
   expect(html).not.toContain("<button");
 });
+
+test.each([true, false])(
+  "renders the saved drawing when canEdit is %s",
+  (canEdit) => {
+    const draft = version("draft");
+    draft.document = {
+      formatVersion: 1,
+      width: draft.width,
+      height: draft.height,
+      elements: [
+        {
+          type: "rectangle",
+          id: "stage",
+          label: "Sahne",
+          x: 20,
+          y: 30,
+          width: 200,
+          height: 80,
+          rotation: 0,
+          style: {
+            fill: "#334455",
+            stroke: "#000000",
+            strokeWidth: 1,
+            textColor: "#ffffff",
+          },
+        },
+      ],
+    };
+    const html = renderToStaticMarkup(
+      <LayoutVersionDrawing
+        onSave={vi.fn()}
+        version={draft}
+        label="Plan"
+        canEdit={canEdit}
+      />,
+    );
+    expect(html).toContain(">Sahne</text>");
+  },
+);

@@ -1,38 +1,109 @@
-import { useState } from "react";
-import type { SpaceLayoutVersion } from "@ticketing/contracts";
+import { useMemo, useState } from "react";
+import type {
+  SaveSpaceLayoutDocumentInput,
+  SpaceLayoutVersion,
+} from "@ticketing/contracts";
 import type { LayoutDocument } from "@ticketing/layout-editor";
 import { LayoutEditor, LayoutPreview } from "@ticketing/layout-editor/react";
 import { useTranslation } from "react-i18next";
+import { Button } from "../../components/Button.tsx";
+import { ApiError } from "../../api/client.ts";
+import { describeError } from "../../api/errors.ts";
 import styles from "./LayoutVersionDrawing.module.css";
 
 interface Props {
   version: SpaceLayoutVersion;
   label: string;
   canEdit: boolean;
+  onSave: (input: SaveSpaceLayoutDocumentInput) => Promise<number>;
 }
 
-/** The API has no drawing data yet; each version starts with an empty document. */
-export function LayoutVersionDrawing({ version, label, canEdit }: Props) {
+export function LayoutVersionDrawing({
+  version,
+  label,
+  canEdit,
+  onSave,
+}: Props) {
   const { t } = useTranslation();
-  const [document] = useState<LayoutDocument>(() => ({
+
+  const document: LayoutDocument = version.document ?? {
     formatVersion: 1,
     width: version.width,
     height: version.height,
     elements: [],
+  };
+
+  const [current, setCurrent] = useState(document);
+  const [baseline, setBaseline] = useState(() => ({
+    json: JSON.stringify(document),
+    revision: version.revision,
   }));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const currentJson = useMemo(() => JSON.stringify(current), [current]);
+  const dirty = currentJson !== baseline.json;
+  const conflict = error instanceof ApiError && error.status === 409;
+
+  async function save() {
+    if (!dirty || saving || conflict) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const revision = await onSave({
+        document: current,
+        expectedRevision: baseline.revision,
+      });
+      setBaseline({ json: currentJson, revision });
+    } catch (err) {
+      setError(err);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const editable = canEdit && version.status === "draft";
+
   return (
     <div className={styles.drawing}>
-      <p className={styles.notice}>
-        {t(editable ? "layouts.editor.localOnly" : "layouts.editor.readOnly")}
-      </p>
+      {editable ? (
+        <div className={styles.saveBar}>
+          <Button
+            type="button"
+            busy={saving}
+            disabled={!dirty || conflict}
+            onClick={() => void save()}
+          >
+            {t("layouts.editor.save")}
+          </Button>
+          {error ? (
+            <span role="alert">
+              {conflict
+                ? t("layouts.editor.saveConflict")
+                : describeError(error, t)}
+            </span>
+          ) : (
+            <span role="status" className={styles.notice}>
+              {saving
+                ? t("layouts.editor.saving")
+                : dirty
+                  ? t("layouts.editor.unsaved")
+                  : baseline.revision > 0
+                    ? t("layouts.editor.saved")
+                    : null}
+            </span>
+          )}
+        </div>
+      ) : (
+        <p className={styles.notice}>{t("layouts.editor.readOnly")}</p>
+      )}
       {editable && (
         <p className={styles.hint}>{t("layouts.editor.modifierHint")}</p>
       )}
       <div className={styles.workspace}>
         {editable ? (
           <LayoutEditor
-            initialDocument={document}
+            initialDocument={current}
+            onDocumentChange={setCurrent}
             label={label}
             undoLabel={t("layouts.editor.undo")}
             redoLabel={t("layouts.editor.redo")}

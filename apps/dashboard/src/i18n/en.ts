@@ -237,8 +237,12 @@ export const en: Messages<typeof tr> = {
   },
   layouts: {
     editor: {
-      localOnly:
-        "Drawings are not saved yet. Leaving this page discards your changes.",
+      save: "Save",
+      saving: "Saving…",
+      unsaved: "Unsaved changes",
+      saved: "Saved",
+      saveConflict:
+        "This version has changed. Your local drawing is still open. Reload to see the latest version. Reloading discards unsaved changes.",
       readOnly: "This version is displayed in read-only mode.",
       undo: "Undo",
       fullscreen: "Full screen",

@@ -1,30 +1,41 @@
-import { useQuery } from "@tanstack/react-query";
-import type { UserOrganization } from "@ticketing/contracts";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type {
+  SaveSpaceLayoutDocumentInput,
+  UserOrganization,
+} from "@ticketing/contracts";
 import { useTranslation } from "react-i18next";
 import { Link, useOutletContext, useParams } from "react-router";
 import { ApiError } from "../api/client.ts";
 import { describeError } from "../api/errors.ts";
-import { spaceLayoutVersionQuery } from "../api/space-layouts.ts";
+import {
+  saveSpaceLayoutDocument,
+  spaceLayoutVersionQuery,
+} from "../api/space-layouts.ts";
 import { PageHeader } from "../components/PageHeader.tsx";
 import { LayoutVersionDrawing } from "../features/space-layouts/LayoutVersionDrawing.tsx";
 
 export function SpaceLayoutVersionPage() {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
+
   const { organization } = useOutletContext<{
     organization: UserOrganization;
   }>();
+
   const { venueId, spaceId, layoutId, versionId } = useParams();
+
   if (!venueId || !spaceId || !layoutId || !versionId)
     throw new Error("layout version route params missing");
-  const detail = useQuery(
-    spaceLayoutVersionQuery(
-      organization.id,
-      venueId,
-      spaceId,
-      layoutId,
-      versionId,
-    ),
+
+  const versionQuery = spaceLayoutVersionQuery(
+    organization.id,
+    venueId,
+    spaceId,
+    layoutId,
+    versionId,
   );
+  const detail = useQuery(versionQuery);
+
   const back = (
     <Link
       to={`/organizations/${organization.id}/venues/${venueId}?space=${spaceId}`}
@@ -50,7 +61,22 @@ export function SpaceLayoutVersionPage() {
         </p>
       </>
     );
+
   const { layout, version } = detail.data;
+
+  const handleSave = async (input: SaveSpaceLayoutDocumentInput) => {
+    const saved = await saveSpaceLayoutDocument(
+      organization.id,
+      venueId,
+      spaceId,
+      layoutId,
+      versionId,
+      input,
+    );
+    queryClient.setQueryData(versionQuery.queryKey, saved);
+    return saved.version.revision;
+  };
+
   return (
     <>
       {back}
@@ -61,6 +87,7 @@ export function SpaceLayoutVersionPage() {
       <LayoutVersionDrawing
         key={`${organization.id}:${version.id}:${version.width}:${version.height}`}
         version={version}
+        onSave={handleSave}
         canEdit={organization.role === "owner" || organization.role === "admin"}
         label={t("layouts.drawingLabel", {
           name: layout.name,
