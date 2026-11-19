@@ -95,6 +95,8 @@ ekran okuyucu ile eksiksiz çalışan modal, menü, combobox. Headless primitif 
 
 10k koltuk: DOM mı canvas mı, layout thrashing, compositing, long task ve yielding, Web Worker, `useTransition` / `useDeferredValue`.
 
+- İlk fazda kullanıcı Kaydet’e bastığında taslak belge ve beklenen revizyon birlikte gönderilir. Revizyon çakışırsa API 409 döner ve yerel çizim editörde korunur.
+- Sonraki fazda aynı taslağı açan organizatörler birbirlerinin düzenlemelerini anlık görür. Eşzamanlı değişiklikler ortak bir plana işlenir ve bu plan veritabanında tek bir JSON belgesi olarak saklanır.
 - Kırma: 50ms üstü task üret, performance trace'te göster, `scheduler.yield` ile böl
 
 ### 7 · Rezervasyon ve eşzamanlılık
