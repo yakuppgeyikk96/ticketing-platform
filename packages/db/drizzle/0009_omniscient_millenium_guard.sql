@@ -1,0 +1,1 @@
+ALTER TABLE "space_layout_versions" ADD COLUMN "revision" integer DEFAULT 0 NOT NULL;

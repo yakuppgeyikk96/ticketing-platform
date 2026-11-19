@@ -202,6 +202,8 @@ export const spaceLayoutVersions = pgTable(
       .default("draft"),
     width: integer("width").notNull(),
     height: integer("height").notNull(),
+    document: jsonb("document"),
+    revision: integer("revision").notNull().default(0),
     ...timestamps,
   },
   (t) => [
