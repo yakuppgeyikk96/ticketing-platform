@@ -10,9 +10,11 @@ function version(status: SpaceLayoutVersion["status"]): SpaceLayoutVersion {
     organizationId: "organization",
     layoutId: "layout",
     version: 1,
+    revision: 0,
     status,
     width: 1600,
     height: 900,
+    document: null,
   };
 }
 

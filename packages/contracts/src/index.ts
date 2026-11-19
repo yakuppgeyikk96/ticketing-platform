@@ -309,6 +309,56 @@ export type LayoutVersionStatus = z.infer<typeof layoutVersionStatusSchema>;
 
 // Logical drawing coordinates, independent of screen pixels or physical units.
 const layoutDimensionSchema = z.int().positive().max(2_147_483_647);
+const layoutRevisionSchema = z.int().nonnegative().max(2_147_483_647);
+
+const layoutColorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
+
+const rectangleStyleSchema = z.strictObject({
+  fill: layoutColorSchema,
+  stroke: layoutColorSchema,
+  textColor: layoutColorSchema,
+  strokeWidth: z.number().nonnegative(),
+});
+
+const rectangleElementSchema = z.strictObject({
+  id: z.string().regex(/\S/),
+  type: z.literal("rectangle"),
+  x: z.number(),
+  y: z.number(),
+  width: z.number().positive(),
+  height: z.number().positive(),
+  rotation: z.number().min(0).lt(360),
+  label: z.string(),
+  style: rectangleStyleSchema,
+});
+
+export const layoutDocumentSchema = z.strictObject({
+  formatVersion: z.literal(1),
+  width: layoutDimensionSchema,
+  height: layoutDimensionSchema,
+  elements: z.array(rectangleElementSchema).superRefine((elements, ctx) => {
+    const ids = new Set<string>();
+    elements.forEach(({ id }, index) => {
+      if (ids.has(id)) {
+        ctx.addIssue({
+          code: "custom",
+          path: [index, "id"],
+          message: "Duplicate element ID",
+        });
+      }
+      ids.add(id);
+    });
+  }),
+});
+
+export const saveSpaceLayoutDocumentBodySchema = z.strictObject({
+  document: layoutDocumentSchema,
+  expectedRevision: layoutRevisionSchema,
+});
+
+export type SaveSpaceLayoutDocumentInput = z.input<
+  typeof saveSpaceLayoutDocumentBodySchema
+>;
 
 export const createSpaceLayoutBodySchema = z.object({
   name: z.string().trim().min(2).max(200),
@@ -335,6 +385,8 @@ export const spaceLayoutVersionSchema = z.object({
   status: layoutVersionStatusSchema,
   width: layoutDimensionSchema,
   height: layoutDimensionSchema,
+  document: layoutDocumentSchema.nullable(),
+  revision: layoutRevisionSchema,
 });
 export type SpaceLayoutVersion = z.output<typeof spaceLayoutVersionSchema>;
 

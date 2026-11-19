@@ -1,10 +1,13 @@
-import type {
-  CreateSpaceLayoutInput,
-  CreateSpaceLayoutResponse,
-  SpaceLayout,
-  SpaceLayoutVersion,
-  SpaceLayoutsResponse,
-  SpaceLayoutVersionResponse,
+import {
+  type CreateSpaceLayoutInput,
+  type CreateSpaceLayoutResponse,
+  type SpaceLayout,
+  type SpaceLayoutVersion,
+  type SpaceLayoutsResponse,
+  type SpaceLayoutVersionResponse,
+  type SaveSpaceLayoutDocumentInput,
+  spaceLayoutVersionResponseSchema,
+  createSpaceLayoutResponseSchema,
 } from "@ticketing/contracts";
 import {
   isForeignKeyViolation,
@@ -15,7 +18,7 @@ import {
 } from "@ticketing/db";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getSpace } from "../spaces/service.ts";
-import { NotFoundError } from "../errors.ts";
+import { NotFoundError, BadRequestError, ConflictError } from "../errors.ts";
 
 const layoutColumns = {
   id: spaceLayouts.id,
@@ -32,17 +35,21 @@ const versionColumns = {
   status: spaceLayoutVersions.status,
   width: spaceLayoutVersions.width,
   height: spaceLayoutVersions.height,
+  document: spaceLayoutVersions.document,
+  revision: spaceLayoutVersions.revision,
 } satisfies Record<keyof SpaceLayoutVersion, unknown>;
+
+type SpaceLayoutVersionParams = {
+  organizationId: string;
+  venueId: string;
+  spaceId: string;
+  layoutId: string;
+  versionId: string;
+};
 
 export async function getSpaceLayoutVersion(
   db: Db,
-  params: {
-    organizationId: string;
-    venueId: string;
-    spaceId: string;
-    layoutId: string;
-    versionId: string;
-  },
+  params: SpaceLayoutVersionParams,
 ): Promise<SpaceLayoutVersionResponse | null> {
   const [row] = await db
     .select({ layout: layoutColumns, version: versionColumns })
@@ -72,7 +79,71 @@ export async function getSpaceLayoutVersion(
     )
     .limit(1);
 
-  return row ?? null;
+  return row ? spaceLayoutVersionResponseSchema.parse(row) : null;
+}
+
+export async function saveSpaceLayoutDocument(
+  db: Db,
+  params: SpaceLayoutVersionParams,
+  input: SaveSpaceLayoutDocumentInput,
+): Promise<SpaceLayoutVersionResponse> {
+  const current = await getSpaceLayoutVersion(db, params);
+
+  if (!current) {
+    throw new NotFoundError(
+      "layout-version-not-found",
+      "Layout version not found",
+    );
+  }
+
+  if (current.version.status !== "draft") {
+    throw new ConflictError(
+      "layout-version-not-draft",
+      "Only drafts can be edited",
+    );
+  }
+
+  const { document, expectedRevision } = input;
+
+  if (
+    document.width !== current.version.width ||
+    document.height !== current.version.height
+  ) {
+    throw new BadRequestError(
+      "layout-document-dimensions-mismatch",
+      "Document dimensions must match the layout version",
+    );
+  }
+
+  const [saved] = await db
+    .update(spaceLayoutVersions)
+    .set({
+      document,
+      revision: sql`${spaceLayoutVersions.revision} + 1`,
+      updatedAt: sql`now()`,
+    })
+    .where(
+      and(
+        eq(spaceLayoutVersions.id, params.versionId),
+        eq(spaceLayoutVersions.organizationId, params.organizationId),
+        eq(spaceLayoutVersions.layoutId, params.layoutId),
+        eq(spaceLayoutVersions.status, "draft"),
+        eq(spaceLayoutVersions.revision, expectedRevision),
+      ),
+    )
+    .returning(versionColumns);
+
+  if (!saved) {
+    throw new ConflictError(
+      "layout-version-changed",
+      "The layout version changed since it was opened",
+    );
+  }
+
+  return spaceLayoutVersionResponseSchema.parse({
+    layout: current.layout,
+    version: saved,
+  });
 }
 
 export async function listSpaceLayouts(
@@ -166,10 +237,10 @@ export async function createSpaceLayout(
       if (!insertedSpaceLayoutVersion)
         throw new Error("spaceLayoutVersions: insert returned no row");
 
-      return {
+      return createSpaceLayoutResponseSchema.parse({
         layout: insertedSpaceLayout,
         version: insertedSpaceLayoutVersion,
-      };
+      });
     });
   } catch (err) {
     // The space may disappear between the lookup and the insert.

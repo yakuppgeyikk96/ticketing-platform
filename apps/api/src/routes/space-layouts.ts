@@ -9,11 +9,13 @@ import {
   spaceParamsSchema,
   spaceLayoutVersionParamsSchema,
   spaceLayoutVersionResponseSchema,
+  saveSpaceLayoutDocumentBodySchema,
 } from "@ticketing/contracts";
 import {
   createSpaceLayout,
   listSpaceLayouts,
   getSpaceLayoutVersion,
+  saveSpaceLayoutDocument,
 } from "../space-layouts/service.ts";
 import { NotFoundError } from "../errors.ts";
 
@@ -91,6 +93,33 @@ export const spaceLayoutsRoutes: FastifyPluginCallbackZod = (fastify) => {
       });
 
       return reply.code(201).send(spaceLayout);
+    },
+  );
+
+  fastify.put(
+    "/:layoutId/versions/:versionId/document",
+    {
+      onRequest: requireAuth,
+      preHandler: requireRoles("owner", "admin"),
+      schema: {
+        params: spaceLayoutVersionParamsSchema,
+        body: saveSpaceLayoutDocumentBodySchema,
+        response: {
+          200: spaceLayoutVersionResponseSchema,
+          400: problemSchema,
+          401: problemSchema,
+          403: problemSchema,
+          404: problemSchema,
+          409: problemSchema,
+        },
+      },
+    },
+    async (request) => {
+      return await saveSpaceLayoutDocument(
+        fastify.db,
+        request.params,
+        request.body,
+      );
     },
   );
 };

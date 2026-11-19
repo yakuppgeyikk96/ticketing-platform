@@ -124,6 +124,92 @@ test("owner, admin and staff read version details in every lifecycle status", as
   }
 });
 
+function stageDrawing(width: number, height: number) {
+  return {
+    formatVersion: 1,
+    width,
+    height,
+    elements: [
+      {
+        id: "stage",
+        type: "rectangle",
+        x: 80,
+        y: 40,
+        width: 240,
+        height: 90,
+        rotation: 15,
+        label: "Sahne",
+        style: {
+          fill: "#334155",
+          stroke: "#111827",
+          strokeWidth: 2,
+          textColor: "#ffffff",
+        },
+      },
+    ],
+  };
+}
+
+test("version detail returns the stored drawing document", async () => {
+  const created = await create(owner);
+  assert.equal(created.statusCode, 201);
+  const { layout, version } = createSpaceLayoutResponseSchema.parse(
+    created.json(),
+  );
+  const document = stageDrawing(version.width, version.height);
+  await app.db
+    .update(spaceLayoutVersions)
+    .set({ document, revision: 3 })
+    .where(eq(spaceLayoutVersions.id, version.id));
+
+  const res = await detail(owner, layout.id, version.id);
+  assert.equal(res.statusCode, 200);
+  const saved = spaceLayoutVersionResponseSchema.parse(res.json()).version;
+  assert.equal(saved.revision, 3);
+  assert.deepEqual(saved.document, document);
+});
+
+test("a stale save cannot overwrite another user's drawing or advance its revision", async () => {
+  const created = await create(owner);
+  assert.equal(created.statusCode, 201);
+  const { layout, version } = createSpaceLayoutResponseSchema.parse(
+    created.json(),
+  );
+  assert.equal(version.revision, 0);
+  const url = `/organizations/${org}/venues/${venueId}/spaces/${spaceId}/layouts/${layout.id}/versions/${version.id}/document`;
+  const document = stageDrawing(version.width, version.height);
+
+  const first = await app.inject({
+    method: "PUT",
+    url,
+    headers: { cookie: owner.cookie },
+    payload: { document, expectedRevision: 0 },
+  });
+  assert.equal(first.statusCode, 200);
+  const saved = spaceLayoutVersionResponseSchema.parse(first.json()).version;
+  assert.equal(saved.revision, 1);
+  assert.deepEqual(saved.document, document);
+
+  const stale = await app.inject({
+    method: "PUT",
+    url,
+    headers: { cookie: admin.cookie },
+    payload: { document: { ...document, elements: [] }, expectedRevision: 0 },
+  });
+  assert.equal(stale.statusCode, 409);
+  assert.equal(
+    problemSchema.parse(stale.json()).type,
+    "/problems/layout-version-changed",
+  );
+
+  const current = await detail(owner, layout.id, version.id);
+  assert.equal(current.statusCode, 200);
+  assert.deepEqual(
+    spaceLayoutVersionResponseSchema.parse(current.json()).version,
+    saved,
+  );
+});
+
 test("version detail requires a session and hides another organization's data", async () => {
   const created = await create(owner);
   assert.equal(created.statusCode, 201);
@@ -319,6 +405,8 @@ test("owner and admin create a layout with a persisted first draft", async () =>
     assert.equal(version.status, "draft");
     assert.equal(version.width, 1200);
     assert.equal(version.height, 800);
+    assert.equal(version.document, null);
+    assert.equal(version.revision, 0);
     const layouts = await app.db
       .select()
       .from(spaceLayouts)
