@@ -1,15 +1,51 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type {
   SaveSpaceLayoutDocumentInput,
   SpaceLayoutVersion,
 } from "@ticketing/contracts";
 import type { LayoutDocument } from "@ticketing/layout-editor";
 import { LayoutEditor, LayoutPreview } from "@ticketing/layout-editor/react";
+import { useBeforeUnload, useBlocker } from "react-router";
+import { Dialog } from "../../components/Dialog.tsx";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/Button.tsx";
 import { ApiError } from "../../api/client.ts";
 import { describeError } from "../../api/errors.ts";
 import styles from "./LayoutVersionDrawing.module.css";
+
+function UnsavedDrawingGuard() {
+  const { t } = useTranslation();
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      currentLocation.pathname !== nextLocation.pathname,
+  );
+  useBeforeUnload(
+    useCallback((event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    }, []),
+  );
+
+  if (blocker.state !== "blocked") return null;
+
+  return (
+    <Dialog
+      open
+      title={t("layouts.editor.leaveTitle")}
+      closeLabel={t("layouts.editor.stay")}
+      onClose={blocker.reset}
+    >
+      <p>{t("layouts.editor.leaveMessage")}</p>
+      <div className={styles.saveBar}>
+        <Button variant="secondary" onClick={blocker.reset}>
+          {t("layouts.editor.stay")}
+        </Button>
+        <Button variant="danger" onClick={blocker.proceed}>
+          {t("layouts.editor.leave")}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
 
 interface Props {
   version: SpaceLayoutVersion;
@@ -65,6 +101,7 @@ export function LayoutVersionDrawing({
 
   return (
     <div className={styles.drawing}>
+      {editable && dirty && <UnsavedDrawingGuard />}
       {editable ? (
         <div className={styles.saveBar}>
           <Button

@@ -241,6 +241,11 @@ export const en: Messages<typeof tr> = {
       saving: "Saving…",
       unsaved: "Unsaved changes",
       saved: "Saved",
+      leaveTitle: "Leave without saving?",
+      leaveMessage:
+        "Leaving this page will discard your unsaved drawing changes.",
+      stay: "Keep editing",
+      leave: "Leave without saving",
       saveConflict:
         "This version has changed. Your local drawing is still open. Reload to see the latest version. Reloading discards unsaved changes.",
       readOnly: "This version is displayed in read-only mode.",

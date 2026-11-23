@@ -236,6 +236,11 @@ export const tr = {
       saving: "Kaydediliyor…",
       unsaved: "Kaydedilmemiş değişiklikler",
       saved: "Kaydedildi",
+      leaveTitle: "Kaydetmeden ayrılmak istiyor musunuz?",
+      leaveMessage:
+        "Bu sayfadan ayrılırsanız kaydedilmemiş çizim değişiklikleri kaybolur.",
+      stay: "Düzenlemeye devam et",
+      leave: "Kaydetmeden ayrıl",
       saveConflict:
         "Bu sürüm değişti. Yerel çiziminiz açık. Güncel sürümü görmek için sayfayı yenileyebilirsiniz. kaydedilmemiş değişiklikler kaybolur.",
       readOnly: "Bu sürüm salt okunur olarak görüntüleniyor.",
