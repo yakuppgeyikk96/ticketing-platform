@@ -96,6 +96,15 @@ test.each([true, false])(
             textColor: "#ffffff",
           },
         },
+        {
+          id: "entry",
+          type: "text",
+          x: 22,
+          y: 40,
+          text: "Giriş",
+          fontSize: 20,
+          color: "#123456",
+        },
       ],
     };
     const html = renderToStaticMarkup(
@@ -107,5 +116,6 @@ test.each([true, false])(
       />,
     );
     expect(html).toContain(">Sahne</text>");
+    expect(html).toContain(">Giriş</text>");
   },
 );

@@ -1,4 +1,4 @@
-import type { LayoutDocument } from "../core/document.ts";
+import type { LayoutDocument, LayoutElement } from "../core/document.ts";
 import { getRectangleCorner } from "../core/geometry.ts";
 
 export interface Viewport {
@@ -53,6 +53,26 @@ export function wheelZoomFactor(
   return Math.exp(-Math.max(-240, Math.min(240, pixels)) * 0.002);
 }
 
+let measureContext: CanvasRenderingContext2D | null = null;
+
+export function elementGeometry(element: LayoutElement) {
+  if (element.type === "rectangle") return element;
+  if (!measureContext && typeof document !== "undefined")
+    measureContext = document.createElement("canvas").getContext("2d");
+  let width = element.text.length * element.fontSize;
+  if (measureContext) {
+    measureContext.font = `${element.fontSize}px sans-serif`;
+    width = measureContext.measureText(element.text).width;
+  }
+  return {
+    x: element.x,
+    y: element.y,
+    width,
+    height: element.fontSize,
+    rotation: element.rotation ?? 0,
+  };
+}
+
 /** Include artwork outside the document boundary, including rotated corners. */
 export function documentViewportBounds(document: LayoutDocument) {
   let left = 0,
@@ -60,9 +80,11 @@ export function documentViewportBounds(document: LayoutDocument) {
     right = document.width,
     bottom = document.height;
   for (const element of document.elements) {
-    const stroke = element.style.strokeWidth / 2;
+    const geometry = elementGeometry(element);
+    const stroke =
+      element.type === "rectangle" ? element.style.strokeWidth / 2 : 0;
     for (const corner of ["nw", "ne", "se", "sw"] as const) {
-      const point = getRectangleCorner(element, corner);
+      const point = getRectangleCorner(geometry, corner);
       left = Math.min(left, point.x - stroke);
       top = Math.min(top, point.y - stroke);
       right = Math.max(right, point.x + stroke);

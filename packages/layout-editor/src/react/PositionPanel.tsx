@@ -1,6 +1,6 @@
 import { useId, useState, type FocusEvent } from "react";
-import type { RectangleElement, RectangleColor } from "../core/document.ts";
-import type { LayerAction } from "../core/operations.ts";
+import type { LayoutElement, RectangleColor } from "../core/document.ts";
+import type { LayerAction, TextChanges } from "../core/operations.ts";
 import { parseFieldNumber } from "./numberField.ts";
 import { LabelField } from "./LabelField.tsx";
 import { ColorField } from "./ColorField.tsx";
@@ -9,6 +9,7 @@ export interface PositionPanelMessages {
   title: string;
   hint: string;
   invalidNumber: string;
+  fontSize?: string;
   invalidSize?: string;
   emptySelection?: string;
   width?: string;
@@ -34,7 +35,7 @@ export interface PositionPanelMessages {
 }
 
 interface FieldProps {
-  axis: "x" | "y" | "width" | "height" | "rotation";
+  axis: "x" | "y" | "width" | "height" | "rotation" | "fontSize";
   label: string;
   value: number;
   invalidNumber: string;
@@ -53,7 +54,7 @@ function PositionField({
   function commit(event: FocusEvent<HTMLInputElement>) {
     const next = parseFieldNumber(
       event.currentTarget.value,
-      axis === "width" || axis === "height",
+      axis === "width" || axis === "height" || axis === "fontSize",
     );
     if (next === null) {
       setError(true);
@@ -108,6 +109,7 @@ export function PositionPanel({
   onResize,
   onRotate,
   onLabelChange,
+  onTextChange,
   onColorChange,
   layerOrder,
   onDuplicate,
@@ -118,7 +120,8 @@ export function PositionPanel({
     count: number;
     onReorder: (id: string, action: LayerAction) => void;
   };
-  element: RectangleElement;
+  element: LayoutElement;
+  onTextChange?: (id: string, changes: TextChanges) => void;
   messages: PositionPanelMessages;
   onMove: (id: string, position: { x: number; y: number }) => void;
   onResize: (id: string, size: { width: number; height: number }) => void;
@@ -126,10 +129,11 @@ export function PositionPanel({
   onLabelChange: (id: string, label: string) => void;
   onColorChange: (id: string, property: RectangleColor, color: string) => void;
 }) {
+  const label = element.type === "text" ? element.text : element.label;
   return (
     <div role="group" aria-label={messages.title}>
       <p className="le-editor__section-title">{messages.title}</p>
-      <h2 className="le-editor__element-name">{element.label || element.id}</h2>
+      <h2 className="le-editor__element-name">{label || element.id}</h2>
       <p className="le-editor__hint">{messages.hint}</p>
       {onDuplicate && (
         <button
@@ -142,10 +146,14 @@ export function PositionPanel({
       )}
       <div className="le-editor__fields">
         <LabelField
-          key={`${element.id}:label:${element.label}`}
+          key={`${element.id}:label:${label}`}
           label={messages.label ?? "Label"}
-          value={element.label}
-          onCommit={(value) => onLabelChange(element.id, value)}
+          value={label}
+          onCommit={(value) =>
+            element.type === "text"
+              ? onTextChange?.(element.id, { text: value })
+              : onLabelChange(element.id, value)
+          }
         />
         <p className="le-editor__section-label">
           {messages.geometry ?? "Geometry"}
@@ -162,51 +170,79 @@ export function PositionPanel({
             }
           />
         ))}
-        {(["width", "height"] as const).map((axis) => (
-          <PositionField
-            key={`${element.id}:${axis}:${element[axis]}`}
-            axis={axis}
-            label={messages[axis] ?? (axis === "width" ? "Width" : "Height")}
-            value={element[axis]}
-            invalidNumber={messages.invalidSize ?? messages.invalidNumber}
-            onCommit={(value) =>
-              onResize(element.id, {
-                width: element.width,
-                height: element.height,
-                [axis]: value,
-              })
-            }
-          />
-        ))}
         <PositionField
           key={`${element.id}:rotation:${element.rotation}`}
           axis="rotation"
           label={messages.rotation ?? "Rotation (°)"}
-          value={element.rotation}
+          value={element.rotation ?? 0}
           invalidNumber={messages.invalidNumber}
           onCommit={(value) => onRotate(element.id, value)}
         />
-        <p className="le-editor__section-label">
-          {messages.appearance ?? "Appearance"}
-        </p>
-        {(["fill", "stroke", "textColor"] as const).map((property) => (
-          <ColorField
-            key={`${element.id}:${property}:${element.style[property]}`}
-            label={
-              messages[property] ??
-              { fill: "Fill", stroke: "Stroke", textColor: "Text color" }[
-                property
-              ]
-            }
-            pickerLabel={messages.colorPicker ?? "Color picker"}
-            value={element.style[property]}
-            invalidColor={
-              messages.invalidColor ??
-              "Enter a six-digit hex color, such as #2563eb."
-            }
-            onCommit={(color) => onColorChange(element.id, property, color)}
-          />
-        ))}
+        {element.type === "text" ? (
+          <>
+            <PositionField
+              key={`${element.id}:fontSize:${element.fontSize}`}
+              axis="fontSize"
+              value={element.fontSize}
+              label={messages.fontSize ?? "Font size"}
+              invalidNumber={messages.invalidSize ?? messages.invalidNumber}
+              onCommit={(fontSize) => onTextChange?.(element.id, { fontSize })}
+            />
+            <ColorField
+              key={`${element.id}:color:${element.color}`}
+              label={messages.textColor ?? "Text color"}
+              pickerLabel={messages.colorPicker ?? "Color picker"}
+              invalidColor={
+                messages.invalidColor ?? "Enter a six-digit hex color."
+              }
+              value={element.color}
+              onCommit={(color) => onTextChange?.(element.id, { color })}
+            />
+          </>
+        ) : (
+          <>
+            {(["width", "height"] as const).map((axis) => (
+              <PositionField
+                key={`${element.id}:${axis}:${element[axis]}`}
+                axis={axis}
+                label={
+                  messages[axis] ?? (axis === "width" ? "Width" : "Height")
+                }
+                value={element[axis]}
+                invalidNumber={messages.invalidSize ?? messages.invalidNumber}
+                onCommit={(value) =>
+                  onResize(element.id, {
+                    width: element.width,
+                    height: element.height,
+                    [axis]: value,
+                  })
+                }
+              />
+            ))}
+
+            <p className="le-editor__section-label">
+              {messages.appearance ?? "Appearance"}
+            </p>
+            {(["fill", "stroke", "textColor"] as const).map((property) => (
+              <ColorField
+                key={`${element.id}:${property}:${element.style[property]}`}
+                label={
+                  messages[property] ??
+                  { fill: "Fill", stroke: "Stroke", textColor: "Text color" }[
+                    property
+                  ]
+                }
+                pickerLabel={messages.colorPicker ?? "Color picker"}
+                value={element.style[property]}
+                invalidColor={
+                  messages.invalidColor ??
+                  "Enter a six-digit hex color, such as #2563eb."
+                }
+                onCommit={(color) => onColorChange(element.id, property, color)}
+              />
+            ))}
+          </>
+        )}
         {layerOrder && (
           <div
             className="le-editor__layers"

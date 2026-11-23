@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type {
   LayoutDocument,
   RectangleColor,
-  RectangleElement,
+  LayoutElement,
 } from "../core/document.ts";
 import type { RectangleBounds } from "../core/geometry.ts";
 import {
@@ -13,17 +13,19 @@ import {
   type DocumentHistory,
 } from "../core/history.ts";
 import {
-  reorderRectangle,
-  moveRectangleToIndex,
+  reorderElement,
+  moveElementToIndex,
   type LayerAction,
-  moveRectangle,
+  moveElement,
   resizeRectangle,
-  rotateRectangle,
+  rotateElement,
+  updateText,
+  type TextChanges,
   setRectangleLabel,
   setRectangleColor,
-  addRectangle,
-  duplicateRectangle,
-  deleteRectangle,
+  addElement,
+  duplicateElement,
+  deleteElement,
   setRectangleBounds,
 } from "../core/operations.ts";
 
@@ -57,21 +59,21 @@ export function useLayoutHistory(
       publish(
         commitDocument(
           current.current,
-          duplicateRectangle(current.current.present, id, newId),
+          duplicateElement(current.current.present, id, newId),
         ),
       ),
     moveToIndex: (id: string, index: number) =>
       publish(
         commitDocument(
           current.current,
-          moveRectangleToIndex(current.current.present, id, index),
+          moveElementToIndex(current.current.present, id, index),
         ),
       ),
     reorder: (id: string, action: LayerAction) =>
       publish(
         commitDocument(
           current.current,
-          reorderRectangle(current.current.present, id, action),
+          reorderElement(current.current.present, id, action),
         ),
       ),
     setBounds: (id: string, bounds: RectangleBounds) =>
@@ -85,14 +87,21 @@ export function useLayoutHistory(
       publish(
         commitDocument(
           current.current,
-          deleteRectangle(current.current.present, id),
+          deleteElement(current.current.present, id),
         ),
       ),
-    add: (rectangle: RectangleElement) =>
+    add: (rectangle: LayoutElement) =>
       publish(
         commitDocument(
           current.current,
-          addRectangle(current.current.present, rectangle),
+          addElement(current.current.present, rectangle),
+        ),
+      ),
+    updateText: (id: string, changes: TextChanges) =>
+      publish(
+        commitDocument(
+          current.current,
+          updateText(current.current.present, id, changes),
         ),
       ),
     setColor: (id: string, property: RectangleColor, color: string) =>
@@ -110,11 +119,11 @@ export function useLayoutHistory(
         ),
       ),
     rotate: (id: string, degrees: number): number => {
-      const next = rotateRectangle(current.current.present, id, degrees);
+      const next = rotateElement(current.current.present, id, degrees);
       publish(commitDocument(current.current, next));
       const element = next.elements.find((item) => item.id === id);
       if (!element) throw new Error(`Rectangle not found: ${id}`);
-      return element.rotation;
+      return element.rotation ?? 0;
     },
     resize: (id: string, size: { width: number; height: number }) =>
       publish(
@@ -127,7 +136,7 @@ export function useLayoutHistory(
       publish(
         commitDocument(
           current.current,
-          moveRectangle(current.current.present, id, position),
+          moveElement(current.current.present, id, position),
         ),
       ),
     undo: () => publish(undo(current.current)),

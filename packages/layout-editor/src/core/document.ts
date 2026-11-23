@@ -22,8 +22,21 @@ export interface RectangleElement {
   style: RectangleStyle;
 }
 
+export interface TextElement {
+  id: string;
+  type: "text";
+  /** Top-left corner of the text in document coordinates. */
+  x: number;
+  y: number;
+  text: string;
+  fontSize: number;
+  /** Clockwise degrees around the text bounds center; omitted means zero. */
+  rotation?: number | undefined;
+  color: string;
+}
+
 // Additional element types will extend this union as they are implemented.
-export type LayoutElement = RectangleElement;
+export type LayoutElement = RectangleElement | TextElement;
 
 export interface LayoutDocument {
   formatVersion: 1;

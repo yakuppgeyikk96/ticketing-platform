@@ -2,6 +2,7 @@ export type {
   LayoutDocument,
   LayoutElement,
   RectangleElement,
+  TextElement,
   RectangleStyle,
   RectangleColor,
 } from "./core/document.ts";
@@ -17,11 +18,19 @@ export type {
 } from "./core/geometry.ts";
 export type { DocumentHistory } from "./core/history.ts";
 export {
+  moveElement,
+  deleteElement,
+  reorderElement,
+  moveElementToIndex,
+  addElement,
+  duplicateElement,
+  updateText,
   addRectangle,
   duplicateRectangle,
   moveRectangle,
   resizeRectangle,
   rotateRectangle,
+  rotateElement,
   deleteRectangle,
   setRectangleLabel,
   setRectangleColor,

@@ -9,7 +9,7 @@ import {
   type PointerEvent,
 } from "react";
 import type { LayoutDocument } from "../core/document.ts";
-import { Rectangle } from "./Rectangle.tsx";
+import { SceneElement } from "./SceneElement.tsx";
 import { SelectionOutline } from "./SelectionOutline.tsx";
 import { clientToDocument } from "./coordinates.ts";
 import { useSceneViewport } from "./useSceneViewport.ts";
@@ -265,7 +265,7 @@ export function Scene({
         <Grid width={document.width} height={document.height} zoom={zoom} />
       )}
       {document.elements.map((element) => (
-        <Rectangle
+        <SceneElement
           key={element.id}
           element={element}
           {...(selection && tool === "select"

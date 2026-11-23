@@ -1,5 +1,7 @@
 import { useRef, useEffect, type PointerEvent } from "react";
-import type { LayoutDocument, RectangleElement } from "../core/document.ts";
+import type { LayoutDocument } from "../core/document.ts";
+import type { RectangleGeometry } from "../core/geometry.ts";
+import { elementGeometry } from "./viewport.ts";
 import type { SceneInteraction } from "./Scene.tsx";
 import { useAltSnap } from "./useAltSnap.ts";
 import {
@@ -18,7 +20,7 @@ export function useRectangleDrag(
 ) {
   const drag = useRef<{
     id: string;
-    original: RectangleElement;
+    original: RectangleGeometry;
     targets: AlignmentBounds[];
     guides: AlignmentGuide[];
     pointerId: number;
@@ -150,10 +152,10 @@ export function useRectangleDrag(
       const origin = { x: element.x, y: element.y };
       drag.current = {
         id,
-        original: element,
+        original: elementGeometry(element),
         targets: document.elements
           .filter((item) => item.id !== id)
-          .map(rectangleAlignmentBounds),
+          .map((item) => rectangleAlignmentBounds(elementGeometry(item))),
         guides: [],
         pointerId: event.pointerId,
         node: event.currentTarget,

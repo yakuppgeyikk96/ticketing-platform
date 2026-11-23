@@ -78,6 +78,7 @@ export function App() {
           positionMessages={{
             title: "Özellikler",
             hint: "Enter veya alandan çıkış uygular; Escape iptal eder.",
+            fontSize: "Yazı boyutu",
             invalidNumber: "Geçerli, sonlu bir sayı girin.",
             invalidSize: "Sıfırdan büyük bir sayı girin.",
             emptySelection: "Özelliklerini düzenlemek için bir öğe seçin.",
@@ -104,6 +105,8 @@ export function App() {
           }}
           cursorLabel="İmlecin plan üzerindeki konumu"
           addRectangleLabel="Dikdörtgen ekle"
+          addTextLabel="Metin ekle"
+          newTextLabel="Metin"
           newRectangleLabel="Yeni dikdörtgen"
           deleteLabel="Sil"
           selectToolLabel="Seç"
@@ -120,7 +123,10 @@ export function App() {
       </section>
       <footer className="demo-footer">
         <span className="selection-summary" role="status" title={selected?.id}>
-          {selected ? selected.label || selected.id : "Seçim yok"}
+          {selected
+            ? (selected.type === "text" ? selected.text : selected.label) ||
+              selected.id
+            : "Seçim yok"}
         </span>
         <span>{files.document.elements.length} öğe</span>
         <span className="footer-hint">Boş alanı sürükleyerek kaydırın</span>

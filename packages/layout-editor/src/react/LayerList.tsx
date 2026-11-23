@@ -57,9 +57,12 @@ export function LayerList({
           onDragEnd={reset}
         >
           {[...elements].reverse().map((element) => {
-            const label = element.label.trim()
-              ? element.label
-              : `${unnamedLabel} (${element.id})`;
+            const name = element.type === "text" ? element.text : element.label;
+            const label = name.trim()
+              ? name
+              : element.type === "text"
+                ? element.id
+                : `${unnamedLabel} (${element.id})`;
             return (
               <li
                 key={element.id}
@@ -111,7 +114,12 @@ export function LayerList({
                 >
                   <span
                     className="le-editor__layer-swatch"
-                    style={{ backgroundColor: element.style.fill }}
+                    style={{
+                      backgroundColor:
+                        element.type === "text"
+                          ? element.color
+                          : element.style.fill,
+                    }}
                     aria-hidden="true"
                   />
                   <span className="le-editor__layer-name">{label}</span>

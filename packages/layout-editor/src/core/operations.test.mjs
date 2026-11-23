@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   addRectangle,
+  addElement,
+  updateText,
+  duplicateElement,
+  moveElement,
+  deleteElement,
   duplicateRectangle,
   reorderRectangle,
   moveRectangleToIndex,
@@ -10,6 +15,7 @@ import {
   moveRectangle,
   resizeRectangle,
   rotateRectangle,
+  rotateElement,
   deleteRectangle,
   setRectangleLabel,
   setRectangleColor,
@@ -598,4 +604,46 @@ test("duplication validates identity and geometry before adding anything", () =>
   const custom = duplicateRectangle(input, "stage", "copy", { x: -10, y: 0 });
   assert.equal(custom.elements[1].x, 0);
   assert.equal(custom.elements[1].y, 20);
+});
+
+test("text can be edited, moved, duplicated and restored from history", () => {
+  const text = {
+    id: "entry",
+    type: "text",
+    x: 20,
+    y: 30,
+    text: "Giriş",
+    fontSize: 20,
+    color: "#123456",
+  };
+  const start = addElement(emptyDocument(), text);
+  const edited = updateText(start, "entry", {
+    text: "Çıkış",
+    fontSize: 26,
+    color: "#ffffff",
+  });
+  const turned = rotateElement(edited, "entry", -90);
+  assert.equal(turned.elements[0].rotation, 270);
+  assert.deepEqual(
+    undo(commitDocument(createHistory(edited), turned)).present,
+    edited,
+  );
+  const moved = moveElement(turned, "entry", { x: 40, y: -5 });
+  const copy = duplicateElement(moved, "entry", "copy");
+  assert.deepEqual(copy.elements[1], {
+    ...moved.elements[0],
+    id: "copy",
+    x: 64,
+    y: 19,
+  });
+  assert.deepEqual(start.elements[0], text);
+  assert.deepEqual(
+    undo(commitDocument(createHistory(start), edited)).present,
+    start,
+  );
+  assert.deepEqual(deleteElement(copy, "copy"), moved);
+  assert.throws(
+    () => setRectangleColor(start, "entry", "fill", "#ffffff"),
+    /Rectangle not found/,
+  );
 });

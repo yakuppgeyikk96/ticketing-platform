@@ -30,6 +30,7 @@ export interface LayoutEditorHandle {
   duplicateSelected: () => void;
   deleteSelected: () => void;
   addRectangle: () => void;
+  addText: () => void;
   setRectangleColor: (
     id: string,
     property: RectangleColor,
@@ -59,6 +60,8 @@ export interface LayoutEditorProps {
   zoomLabel?: string;
   cursorLabel?: string;
   addRectangleLabel?: string;
+  addTextLabel?: string;
+  newTextLabel?: string;
   newRectangleLabel?: string;
   deleteLabel?: string;
   selectToolLabel?: string;
@@ -84,6 +87,8 @@ export function LayoutEditor({
   zoomLabel = "Zoom",
   cursorLabel = "Pointer coordinates",
   addRectangleLabel = "Add rectangle",
+  addTextLabel = "Add text",
+  newTextLabel = "Text",
   newRectangleLabel = "Rectangle",
   deleteLabel = "Delete",
   selectToolLabel = "Select",
@@ -136,12 +141,23 @@ export function LayoutEditor({
     cancelInteractions();
     scene.current?.fit();
   }
-  function add() {
+  function add(type: "rectangle" | "text" = "rectangle") {
     cancelInteractions();
     const center = scene.current?.getViewportCenter();
     if (!center) return;
     const id = crypto.randomUUID();
-    history.add(createDefaultRectangle(id, center, newRectangleLabel));
+    history.add(
+      type === "rectangle"
+        ? createDefaultRectangle(id, center, newRectangleLabel)
+        : {
+            id,
+            type,
+            ...center,
+            text: newTextLabel,
+            color: "#202124",
+            fontSize: 24,
+          },
+    );
     select(id);
     setTool("select");
   }
@@ -220,7 +236,8 @@ export function LayoutEditor({
   useImperativeHandle(ref, () => ({
     reorderRectangle: reorder,
     fitToScreen,
-    addRectangle: add,
+    addRectangle: () => add(),
+    addText: () => add("text"),
     duplicateSelected,
     deleteSelected,
     moveRectangle: move,
@@ -326,9 +343,12 @@ export function LayoutEditor({
           {drawRectangleLabel}
         </button>
         <span className="le-editor__tool-divider" aria-hidden="true" />
-        <button type="button" onClick={add}>
+        <button type="button" onClick={() => add()}>
           <EditorIcon name="rectangle" />
           {addRectangleLabel}
+        </button>
+        <button type="button" onClick={() => add("text")}>
+          {addTextLabel}
         </button>
         <button type="button" disabled={!selected} onClick={deleteSelected}>
           <EditorIcon name="delete" />
@@ -409,6 +429,7 @@ export function LayoutEditor({
                   count: history.document.elements.length,
                   onReorder: reorder,
                 }}
+                onTextChange={history.updateText}
                 onMove={move}
                 onResize={resize}
                 onRotate={rotate}

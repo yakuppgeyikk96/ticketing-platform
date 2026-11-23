@@ -146,6 +146,15 @@ function stageDrawing(width: number, height: number) {
           textColor: "#ffffff",
         },
       },
+      {
+        id: "entry",
+        type: "text",
+        x: 22,
+        y: 40,
+        text: "Giriş",
+        fontSize: 20,
+        color: "#123456",
+      },
     ],
   };
 }

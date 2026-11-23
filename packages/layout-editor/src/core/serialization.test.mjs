@@ -53,6 +53,25 @@ test("JSON round trip preserves element identities, order, geometry and styles",
   assert.deepEqual(document, before);
 });
 
+test("a rectangle and a text element retain their fields and drawing order", () => {
+  const document = fixture();
+  const stage = document.elements[0];
+  document.elements = [
+    stage,
+    {
+      id: "entrance",
+      type: "text",
+      x: 32.5,
+      y: 140,
+      text: "Giriş",
+      fontSize: 18,
+      color: "#123456",
+    },
+  ];
+
+  assert.deepEqual(parseDocument(serializeDocument(document)), document);
+});
+
 test("empty documents round trip", () => {
   const document = { ...fixture(), elements: [] };
   assert.deepEqual(parseDocument(serializeDocument(document)), document);

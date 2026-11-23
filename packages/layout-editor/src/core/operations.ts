@@ -1,5 +1,7 @@
 import type {
   LayoutDocument,
+  LayoutElement,
+  TextElement,
   RectangleElement,
   RectangleColor,
 } from "./document.ts";
@@ -12,12 +14,16 @@ export function setRectangleBounds(
   id: string,
   bounds: RectangleBounds,
 ): LayoutDocument {
-  if (!document.elements.some((element) => element.id === id))
+  if (
+    !document.elements.some(
+      (element) => element.type === "rectangle" && element.id === id,
+    )
+  )
     throw new Error(`Rectangle not found: ${id}`);
   return checkedDocument({
     ...document,
     elements: document.elements.map((element) =>
-      element.id === id
+      element.type === "rectangle" && element.id === id
         ? {
             ...element,
             x: bounds.x,
@@ -36,12 +42,16 @@ export function setRectangleColor(
   property: RectangleColor,
   color: string,
 ): LayoutDocument {
-  if (!document.elements.some((element) => element.id === id))
+  if (
+    !document.elements.some(
+      (element) => element.type === "rectangle" && element.id === id,
+    )
+  )
     throw new Error(`Rectangle not found: ${id}`);
   return checkedDocument({
     ...document,
     elements: document.elements.map((element) =>
-      element.id === id
+      element.type === "rectangle" && element.id === id
         ? { ...element, style: { ...element.style, [property]: color } }
         : element,
     ),
@@ -54,13 +64,19 @@ export function setRectangleLabel(
   id: string,
   label: string,
 ): LayoutDocument {
-  if (!document.elements.some((element) => element.id === id)) {
+  if (
+    !document.elements.some(
+      (element) => element.type === "rectangle" && element.id === id,
+    )
+  ) {
     throw new Error(`Rectangle not found: ${id}`);
   }
   return checkedDocument({
     ...document,
     elements: document.elements.map((element) =>
-      element.id === id ? { ...element, label } : element,
+      element.type === "rectangle" && element.id === id
+        ? { ...element, label }
+        : element,
     ),
   });
 }
@@ -71,9 +87,23 @@ export function rotateRectangle(
   id: string,
   degrees: number,
 ): LayoutDocument {
-  if (!document.elements.some((element) => element.id === id)) {
+  if (
+    !document.elements.some(
+      (element) => element.type === "rectangle" && element.id === id,
+    )
+  ) {
     throw new Error(`Rectangle not found: ${id}`);
   }
+  return rotateElement(document, id, degrees);
+}
+
+export function rotateElement(
+  document: LayoutDocument,
+  id: string,
+  degrees: number,
+): LayoutDocument {
+  if (!document.elements.some((element) => element.id === id))
+    throw new Error(`Element not found: ${id}`);
   if (!Number.isFinite(degrees)) {
     throw new Error("Rotation must be a finite number");
   }
@@ -89,7 +119,7 @@ export function rotateRectangle(
 }
 
 /** Removes one rectangle without changing the order of the remaining elements. */
-export function deleteRectangle(
+export function deleteElement(
   document: LayoutDocument,
   id: string,
 ): LayoutDocument {
@@ -121,13 +151,17 @@ export function resizeRectangle(
   id: string,
   size: { width: number; height: number },
 ): LayoutDocument {
-  if (!document.elements.some((element) => element.id === id)) {
+  if (
+    !document.elements.some(
+      (element) => element.type === "rectangle" && element.id === id,
+    )
+  ) {
     throw new Error(`Rectangle not found: ${id}`);
   }
   const next: LayoutDocument = {
     ...document,
     elements: document.elements.map((element) =>
-      element.id === id
+      element.type === "rectangle" && element.id === id
         ? { ...element, width: size.width, height: size.height }
         : element,
     ),
@@ -143,7 +177,7 @@ export function resizeRectangle(
 }
 
 /** Moves a rectangle to an absolute document position; drawing order is unchanged. */
-export function moveRectangle(
+export function moveElement(
   document: LayoutDocument,
   id: string,
   position: { x: number; y: number },
@@ -174,29 +208,46 @@ export function addRectangle(
   document: LayoutDocument,
   rectangle: RectangleElement,
 ): LayoutDocument {
-  const next = { ...document, elements: [...document.elements, rectangle] };
-  const result = validateDocument(next);
-  if (!result.success) {
-    const details = result.issues
-      .map(({ path, message }) => `${path.join(".") || "document"}: ${message}`)
-      .join("; ");
-    throw new Error(`Invalid layout document: ${details}`);
-  }
+  return addElement(document, rectangle);
+}
 
-  // Own the new element's mutable data so later caller edits cannot change it.
-  return {
-    ...next,
-    elements: [
-      ...document.elements,
-      { ...rectangle, style: { ...rectangle.style } },
-    ],
-  };
+export function addElement(
+  document: LayoutDocument,
+  element: LayoutElement,
+): LayoutDocument {
+  const copy =
+    element.type === "rectangle"
+      ? { ...element, style: { ...element.style } }
+      : { ...element };
+  return checkedDocument({
+    ...document,
+    elements: [...document.elements, copy],
+  });
+}
+
+export type TextChanges = Partial<
+  Pick<TextElement, "text" | "fontSize" | "color">
+>;
+
+export function updateText(
+  document: LayoutDocument,
+  id: string,
+  changes: TextChanges,
+): LayoutDocument {
+  const source = document.elements.find((element) => element.id === id);
+  if (source?.type !== "text") throw new Error(`Text not found: ${id}`);
+  return checkedDocument({
+    ...document,
+    elements: document.elements.map((element) =>
+      element === source ? { ...source, ...changes } : element,
+    ),
+  });
 }
 
 export type LayerAction = "forward" | "backward" | "front" | "back";
 
 /** Array order is paint order: the last element is in front. */
-export function reorderRectangle(
+export function reorderElement(
   document: LayoutDocument,
   id: string,
   action: LayerAction,
@@ -221,11 +272,11 @@ export function reorderRectangle(
     default:
       throw new Error(`Unknown layer action: ${String(action)}`);
   }
-  return moveRectangleToIndex(document, id, target);
+  return moveElementToIndex(document, id, target);
 }
 
 /** Moves to a final paint-order index in one edit; the last index is the front. */
-export function moveRectangleToIndex(
+export function moveElementToIndex(
   document: LayoutDocument,
   id: string,
   target: number,
@@ -257,7 +308,8 @@ export function duplicateRectangle(
   offset = { x: 24, y: 24 },
 ): LayoutDocument {
   const source = document.elements.find((element) => element.id === id);
-  if (!source) throw new Error(`Rectangle not found: ${id}`);
+  if (source?.type !== "rectangle")
+    throw new Error(`Rectangle not found: ${id}`);
   return addRectangle(document, {
     ...source,
     id: newId,
@@ -266,3 +318,26 @@ export function duplicateRectangle(
     style: { ...source.style },
   });
 }
+
+export function duplicateElement(
+  document: LayoutDocument,
+  id: string,
+  newId: string,
+): LayoutDocument {
+  const source = document.elements.find((element) => element.id === id);
+  if (source?.type !== "text") return duplicateRectangle(document, id, newId);
+  return addElement(document, {
+    ...source,
+    id: newId,
+    x: source.x + 24,
+    y: source.y + 24,
+  });
+}
+
+export const moveRectangle = moveElement;
+
+export const deleteRectangle = deleteElement;
+
+export const reorderRectangle = reorderElement;
+
+export const moveRectangleToIndex = moveElementToIndex;

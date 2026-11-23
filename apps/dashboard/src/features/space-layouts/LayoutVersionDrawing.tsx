@@ -151,6 +151,8 @@ export function LayoutVersionDrawing({
             zoomLabel={t("layouts.editor.zoom")}
             cursorLabel={t("layouts.editor.cursor")}
             addRectangleLabel={t("layouts.editor.addRectangle")}
+            addTextLabel={t("layouts.editor.addText")}
+            newTextLabel={t("layouts.editor.newText")}
             newRectangleLabel={t("layouts.editor.newRectangle")}
             deleteLabel={t("layouts.editor.delete")}
             selectToolLabel={t("layouts.editor.select")}
@@ -158,6 +160,7 @@ export function LayoutVersionDrawing({
             positionMessages={{
               title: t("layouts.editor.properties"),
               hint: t("layouts.editor.propertiesHint"),
+              fontSize: t("layouts.editor.fontSize"),
               invalidNumber: t("layouts.editor.invalidNumber"),
               invalidSize: t("layouts.editor.invalidSize"),
               emptySelection: t("layouts.editor.emptySelection"),

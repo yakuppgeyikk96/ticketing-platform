@@ -1,6 +1,7 @@
 import { useRef, useEffect, type PointerEvent } from "react";
-import type { LayoutDocument, RectangleElement } from "../core/document.ts";
-import type { DocumentPoint } from "../core/geometry.ts";
+import type { LayoutDocument } from "../core/document.ts";
+import { elementGeometry } from "./viewport.ts";
+import type { DocumentPoint, RectangleGeometry } from "../core/geometry.ts";
 import { rotationDelta } from "./rotation.ts";
 import { clientToDocument } from "./coordinates.ts";
 import { paintResize } from "./resizePreview.ts";
@@ -10,7 +11,8 @@ export function useRectangleRotate(
   onCommit: (id: string, degrees: number) => void,
 ) {
   const active = useRef<{
-    original: RectangleElement;
+    id: string;
+    original: RectangleGeometry;
     degrees: number;
     previous: DocumentPoint;
     center: DocumentPoint;
@@ -100,8 +102,9 @@ export function useRectangleRotate(
     start: (id: string, event: PointerEvent<SVGGElement>) => {
       if (event.button !== 0 || active.current) return;
       const svg = event.currentTarget.ownerSVGElement;
-      const original = document.elements.find((element) => element.id === id);
-      if (!svg || !original) return;
+      const element = document.elements.find((element) => element.id === id);
+      if (!svg || !element) return;
+      const original = elementGeometry(element);
       const point = clientToDocument(svg, event.clientX, event.clientY);
       const node = Array.from(
         svg.querySelectorAll<SVGGElement>("[data-element-id]"),
@@ -111,6 +114,7 @@ export function useRectangleRotate(
       event.stopPropagation();
       svg.focus();
       active.current = {
+        id,
         original,
         previous: point,
         center: {
@@ -140,7 +144,7 @@ export function useRectangleRotate(
       const degrees = ((gesture.degrees % 360) + 360) % 360;
       const delta = Math.abs(degrees - gesture.original.rotation);
       if (gesture.moved && Math.min(delta, 360 - delta) > 1e-8)
-        onCommit(gesture.original.id, degrees);
+        onCommit(gesture.id, degrees);
     },
     lost: (event: PointerEvent<SVGSVGElement>) => {
       if (active.current?.pointerId === event.pointerId) cancel();

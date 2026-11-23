@@ -70,7 +70,63 @@ export function validateDocument(value: unknown): DocumentValidationResult {
     for (let i = 0; i < value.elements.length; i++) {
       const element: unknown = value.elements[i];
       const path: Path = ["elements", i];
+
       if (!object(element, path)) continue;
+
+      if (typeof element.id !== "string" || !element.id.trim()) {
+        issue([...path, "id"], "Expected a nonempty ID");
+      } else if (ids.has(element.id)) {
+        issue([...path, "id"], "Duplicate element ID");
+      } else ids.add(element.id);
+
+      for (const key of ["x", "y"] as const) {
+        if (
+          typeof element[key] !== "number" ||
+          !Number.isFinite(element[key])
+        ) {
+          issue([...path, key], "Expected a finite number");
+        }
+      }
+
+      if (
+        element.type === "rectangle" ||
+        (element.type === "text" && element.rotation !== undefined)
+      ) {
+        number(element.rotation, [...path, "rotation"], 0);
+
+        if (typeof element.rotation === "number" && element.rotation >= 360) {
+          issue([...path, "rotation"], "Rotation must be less than 360");
+        }
+      }
+
+      if (element.type === "text") {
+        keys(
+          element,
+          ["id", "type", "x", "y", "text", "fontSize", "color", "rotation"],
+          path,
+        );
+
+        if (typeof element.text !== "string") {
+          issue([...path, "text"], "Expected plain text");
+        }
+
+        number(element.fontSize, [...path, "fontSize"], 0, true);
+
+        if (
+          typeof element.color !== "string" ||
+          !/^#[0-9a-f]{6}$/i.test(element.color)
+        ) {
+          issue([...path, "color"], "Expected a six-digit hex color");
+        }
+
+        continue;
+      }
+
+      if (element.type !== "rectangle") {
+        issue([...path, "type"], "Unsupported element type");
+        continue;
+      }
+
       keys(
         element,
         [
@@ -86,29 +142,12 @@ export function validateDocument(value: unknown): DocumentValidationResult {
         ],
         path,
       );
-      if (typeof element.id !== "string" || !element.id.trim()) {
-        issue([...path, "id"], "Expected a nonempty ID");
-      } else if (ids.has(element.id)) {
-        issue([...path, "id"], "Duplicate element ID");
-      } else ids.add(element.id);
-      if (element.type !== "rectangle")
-        issue([...path, "type"], "Unsupported element type");
-      for (const key of ["x", "y"] as const) {
-        if (
-          typeof element[key] !== "number" ||
-          !Number.isFinite(element[key])
-        ) {
-          issue([...path, key], "Expected a finite number");
-        }
-      }
+
       number(element.width, [...path, "width"], 0, true);
       number(element.height, [...path, "height"], 0, true);
-      number(element.rotation, [...path, "rotation"], 0);
-      if (typeof element.rotation === "number" && element.rotation >= 360) {
-        issue([...path, "rotation"], "Rotation must be less than 360");
-      }
       if (typeof element.label !== "string")
         issue([...path, "label"], "Expected plain text");
+
       if (object(element.style, [...path, "style"])) {
         keys(
           element.style,

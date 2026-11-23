@@ -1,5 +1,6 @@
-import type { RectangleElement } from "../core/document.ts";
-import { rectangleTransform } from "./Rectangle.tsx";
+import { elementGeometry } from "./viewport.ts";
+import type { LayoutElement } from "../core/document.ts";
+import { rectangleTransform } from "./SceneElement.tsx";
 import type { PointerEvent } from "react";
 import { getRectangleCorner, type ResizeCorner } from "../core/geometry.ts";
 import { rotationHandleTransform } from "./rotation.ts";
@@ -11,7 +12,7 @@ export function SelectionOutline({
   onResizeStart,
   onRotateStart,
 }: {
-  element: RectangleElement;
+  element: LayoutElement;
   controlScale?: number;
   onRotateStart?: (id: string, event: PointerEvent<SVGGElement>) => void;
   onResizeStart?: (
@@ -20,6 +21,7 @@ export function SelectionOutline({
     event: PointerEvent<SVGGElement>,
   ) => void;
 }) {
+  const geometry = elementGeometry(element);
   return (
     <g
       data-selection-controls
@@ -27,11 +29,11 @@ export function SelectionOutline({
       aria-hidden="true"
     >
       <rect
-        x={element.x}
-        y={element.y}
-        width={element.width}
-        height={element.height}
-        transform={rectangleTransform(element)}
+        x={geometry.x}
+        y={geometry.y}
+        width={geometry.width}
+        height={geometry.height}
+        transform={rectangleTransform(geometry)}
         fill="none"
         stroke="var(--le-accent, #4f46e5)"
         strokeWidth={1.5}
@@ -43,7 +45,7 @@ export function SelectionOutline({
       {onRotateStart && (
         <g
           data-rotation-handle
-          transform={`${rotationHandleTransform(element)}${controlScale === 1 ? "" : ` scale(${controlScale})`}`}
+          transform={`${rotationHandleTransform(geometry)}${controlScale === 1 ? "" : ` scale(${controlScale})`}`}
           style={{ cursor: "grab" }}
           onPointerDown={(event) => onRotateStart(element.id, event)}
           onClick={(event) => event.stopPropagation()}
@@ -69,15 +71,16 @@ export function SelectionOutline({
           />
         </g>
       )}
-      {onResizeStart &&
+      {element.type === "rectangle" &&
+        onResizeStart &&
         (["nw", "ne", "se", "sw"] as const).map((corner) => {
-          const point = getRectangleCorner(element, corner);
+          const point = getRectangleCorner(geometry, corner);
           return (
             <g
               key={corner}
               data-resize-corner={corner}
               transform={`translate(${point.x} ${point.y})${controlScale === 1 ? "" : ` scale(${controlScale})`}`}
-              style={{ cursor: resizeCursor(element.rotation, corner) }}
+              style={{ cursor: resizeCursor(geometry.rotation, corner) }}
               onPointerDown={(event) =>
                 onResizeStart(element.id, corner, event)
               }

@@ -28,7 +28,7 @@ export function paintResize(
   const rect = node.querySelector("rect");
   for (const key of ["x", "y", "width", "height"] as const)
     rect?.setAttribute(key, String(geometry[key]));
-  const text = node.querySelector("text");
+  const text = rect ? node.querySelector("text") : null;
   text?.setAttribute("x", String(geometry.x + geometry.width / 2));
   text?.setAttribute("y", String(geometry.y + geometry.height / 2));
   const outline = controls?.querySelector("[data-selection-outline]");

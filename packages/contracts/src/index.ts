@@ -332,23 +332,38 @@ const rectangleElementSchema = z.strictObject({
   style: rectangleStyleSchema,
 });
 
+const textElementSchema = z.strictObject({
+  id: z.string().regex(/\S/),
+  type: z.literal("text"),
+  x: z.number(),
+  y: z.number(),
+  text: z.string(),
+  fontSize: z.number().positive(),
+  rotation: z.number().min(0).lt(360).optional(),
+  color: layoutColorSchema,
+});
+
 export const layoutDocumentSchema = z.strictObject({
   formatVersion: z.literal(1),
   width: layoutDimensionSchema,
   height: layoutDimensionSchema,
-  elements: z.array(rectangleElementSchema).superRefine((elements, ctx) => {
-    const ids = new Set<string>();
-    elements.forEach(({ id }, index) => {
-      if (ids.has(id)) {
-        ctx.addIssue({
-          code: "custom",
-          path: [index, "id"],
-          message: "Duplicate element ID",
-        });
-      }
-      ids.add(id);
-    });
-  }),
+  elements: z
+    .array(
+      z.discriminatedUnion("type", [rectangleElementSchema, textElementSchema]),
+    )
+    .superRefine((elements, ctx) => {
+      const ids = new Set<string>();
+      elements.forEach(({ id }, index) => {
+        if (ids.has(id)) {
+          ctx.addIssue({
+            code: "custom",
+            path: [index, "id"],
+            message: "Duplicate element ID",
+          });
+        }
+        ids.add(id);
+      });
+    }),
 });
 
 export const saveSpaceLayoutDocumentBodySchema = z.strictObject({

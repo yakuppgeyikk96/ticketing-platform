@@ -137,7 +137,7 @@ test("editor exposes keyboard-selectable elements without altering document data
   assert.notMatch(preview, /role="button"|tabindex=/);
 });
 
-function document(): LayoutDocument {
+function document() {
   return {
     formatVersion: 1,
     width: 1200,
@@ -160,7 +160,7 @@ function document(): LayoutDocument {
         },
       },
     ],
-  };
+  } satisfies LayoutDocument;
 }
 
 test("renders document coordinates, center rotation and styles without mutation", () => {

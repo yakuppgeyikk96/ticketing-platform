@@ -130,7 +130,7 @@ export function useRectangleResize(
       if (event.button !== 0 || active.current) return;
       const svg = event.currentTarget.ownerSVGElement;
       const original = document.elements.find((element) => element.id === id);
-      if (!svg || !original) return;
+      if (!svg || original?.type !== "rectangle") return;
       const point = clientToDocument(svg, event.clientX, event.clientY);
       const node = Array.from(
         svg.querySelectorAll<SVGGElement>("[data-element-id]"),
