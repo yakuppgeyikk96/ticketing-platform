@@ -254,8 +254,15 @@ export const en: Messages<typeof tr> = {
         "Leaving this page will discard your unsaved drawing changes.",
       stay: "Keep editing",
       leave: "Leave without saving",
-      saveConflict:
-        "This version has changed. Your local drawing is still open. Reload to see the latest version. Reloading discards unsaved changes.",
+      saveChanged:
+        "This version changed after you opened it. Your local drawing is still open but cannot be saved.",
+      saveNotDraft:
+        "This version is no longer a draft. Your local drawing is still open but cannot be saved.",
+      reload: "Load the latest version",
+      reloadTitle: "Load the latest version?",
+      reloadMessage:
+        "Loading the latest version discards your unsaved drawing changes.",
+      reloadConfirm: "Load and discard changes",
       readOnly: "This version is displayed in read-only mode.",
       undo: "Undo",
       fullscreen: "Full screen",

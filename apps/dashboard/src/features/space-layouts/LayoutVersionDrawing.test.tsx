@@ -22,6 +22,7 @@ test("editable drafts open the real editor with version dimensions and a disable
   const html = renderToStaticMarkup(
     <LayoutVersionDrawing
       onSave={vi.fn()}
+      onReload={vi.fn()}
       version={version("draft")}
       label="Salon planı"
       canEdit
@@ -45,6 +46,7 @@ test("published and archived versions have no editor or editing controls", () =>
     const html = renderToStaticMarkup(
       <LayoutVersionDrawing
         onSave={vi.fn()}
+        onReload={vi.fn()}
         version={version(status)}
         label="Salt okunur plan"
         canEdit
@@ -61,6 +63,7 @@ test("users without edit permission see only a preview even for a draft", () => 
   const html = renderToStaticMarkup(
     <LayoutVersionDrawing
       onSave={vi.fn()}
+      onReload={vi.fn()}
       version={version("draft")}
       label="Plan"
       canEdit={false}
@@ -110,6 +113,7 @@ test.each([true, false])(
     const html = renderToStaticMarkup(
       <LayoutVersionDrawing
         onSave={vi.fn()}
+        onReload={vi.fn()}
         version={draft}
         label="Plan"
         canEdit={canEdit}

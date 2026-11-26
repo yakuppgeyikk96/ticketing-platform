@@ -9,8 +9,8 @@ import { useBeforeUnload, useBlocker } from "react-router";
 import { Dialog } from "../../components/Dialog.tsx";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/Button.tsx";
-import { ApiError } from "../../api/client.ts";
 import { describeError } from "../../api/errors.ts";
+import { saveBlock } from "./saveState.ts";
 import styles from "./LayoutVersionDrawing.module.css";
 
 function UnsavedDrawingGuard() {
@@ -52,6 +52,8 @@ interface Props {
   label: string;
   canEdit: boolean;
   onSave: (input: SaveSpaceLayoutDocumentInput) => Promise<number>;
+  // Fetches the current version and remounts this component with it.
+  onReload: () => Promise<void>;
 }
 
 export function LayoutVersionDrawing({
@@ -59,6 +61,7 @@ export function LayoutVersionDrawing({
   label,
   canEdit,
   onSave,
+  onReload,
 }: Props) {
   const { t } = useTranslation();
 
@@ -78,10 +81,26 @@ export function LayoutVersionDrawing({
   const [error, setError] = useState<unknown>(null);
   const currentJson = useMemo(() => JSON.stringify(current), [current]);
   const dirty = currentJson !== baseline.json;
-  const conflict = error instanceof ApiError && error.status === 409;
+  const block = saveBlock(error);
+  const [confirmingReload, setConfirmingReload] = useState(false);
+  const [reloading, setReloading] = useState(false);
+  const [reloadError, setReloadError] = useState<unknown>(null);
+
+  async function reload() {
+    setReloading(true);
+    setReloadError(null);
+    try {
+      // Success remounts this component, so there is no state left to reset.
+      await onReload();
+    } catch (err) {
+      setReloadError(err);
+      setReloading(false);
+      setConfirmingReload(false);
+    }
+  }
 
   async function save() {
-    if (!dirty || saving || conflict) return;
+    if (!dirty || saving || block) return;
     setSaving(true);
     setError(null);
     try {
@@ -107,17 +126,31 @@ export function LayoutVersionDrawing({
           <Button
             type="button"
             busy={saving}
-            disabled={!dirty || conflict}
+            disabled={!dirty || block !== null}
             onClick={() => void save()}
           >
             {t("layouts.editor.save")}
           </Button>
-          {error ? (
-            <span role="alert">
-              {conflict
-                ? t("layouts.editor.saveConflict")
-                : describeError(error, t)}
-            </span>
+          {block ? (
+            <>
+              <span role="alert">
+                {t(
+                  block === "changed"
+                    ? "layouts.editor.saveChanged"
+                    : "layouts.editor.saveNotDraft",
+                )}
+                {reloadError ? ` ${describeError(reloadError, t)}` : null}
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setConfirmingReload(true)}
+              >
+                {t("layouts.editor.reload")}
+              </Button>
+            </>
+          ) : error ? (
+            <span role="alert">{describeError(error, t)}</span>
           ) : (
             <span role="status" className={styles.notice}>
               {saving
@@ -132,6 +165,31 @@ export function LayoutVersionDrawing({
         </div>
       ) : (
         <p className={styles.notice}>{t("layouts.editor.readOnly")}</p>
+      )}
+      {confirmingReload && (
+        <Dialog
+          open
+          title={t("layouts.editor.reloadTitle")}
+          closeLabel={t("layouts.editor.stay")}
+          onClose={() => setConfirmingReload(false)}
+        >
+          <p>{t("layouts.editor.reloadMessage")}</p>
+          <div className={styles.saveBar}>
+            <Button
+              variant="secondary"
+              onClick={() => setConfirmingReload(false)}
+            >
+              {t("layouts.editor.stay")}
+            </Button>
+            <Button
+              variant="danger"
+              busy={reloading}
+              onClick={() => void reload()}
+            >
+              {t("layouts.editor.reloadConfirm")}
+            </Button>
+          </div>
+        </Dialog>
       )}
       {editable && (
         <p className={styles.hint}>{t("layouts.editor.modifierHint")}</p>

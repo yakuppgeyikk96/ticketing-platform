@@ -249,8 +249,15 @@ export const tr = {
         "Bu sayfadan ayrılırsanız kaydedilmemiş çizim değişiklikleri kaybolur.",
       stay: "Düzenlemeye devam et",
       leave: "Kaydetmeden ayrıl",
-      saveConflict:
-        "Bu sürüm değişti. Yerel çiziminiz açık. Güncel sürümü görmek için sayfayı yenileyebilirsiniz. kaydedilmemiş değişiklikler kaybolur.",
+      saveChanged:
+        "Bu sürüm siz açtıktan sonra değişti. Yerel çiziminiz açık ama kaydedilemez.",
+      saveNotDraft:
+        "Bu sürüm artık taslak değil. Yerel çiziminiz açık ama kaydedilemez.",
+      reload: "Güncel sürümü yükle",
+      reloadTitle: "Güncel sürüm yüklensin mi?",
+      reloadMessage:
+        "Güncel sürümü yüklerseniz kaydedilmemiş çizim değişiklikleri kaybolur.",
+      reloadConfirm: "Yükle ve değişiklikleri at",
       readOnly: "Bu sürüm salt okunur olarak görüntüleniyor.",
       undo: "Geri al",
       fullscreen: "Tam ekran",

@@ -3,11 +3,13 @@ import type {
   SaveSpaceLayoutDocumentInput,
   UserOrganization,
 } from "@ticketing/contracts";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useOutletContext, useParams } from "react-router";
 import { ApiError } from "../api/client.ts";
 import { describeError } from "../api/errors.ts";
 import {
+  getSpaceLayoutVersion,
   saveSpaceLayoutDocument,
   spaceLayoutVersionQuery,
 } from "../api/space-layouts.ts";
@@ -17,6 +19,8 @@ import { LayoutVersionDrawing } from "../features/space-layouts/LayoutVersionDra
 export function SpaceLayoutVersionPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  // Bumped to remount the editor on the latest server version.
+  const [reloads, setReloads] = useState(0);
 
   const { organization } = useOutletContext<{
     organization: UserOrganization;
@@ -77,6 +81,20 @@ export function SpaceLayoutVersionPage() {
     return saved.version.revision;
   };
 
+  // Fetched directly, not through the query: a failed refetch would put the
+  // query in its error state and unmount the drawing the user still has open.
+  const handleReload = async () => {
+    const latest = await getSpaceLayoutVersion(
+      organization.id,
+      venueId,
+      spaceId,
+      layoutId,
+      versionId,
+    );
+    queryClient.setQueryData(versionQuery.queryKey, latest);
+    setReloads((count) => count + 1);
+  };
+
   return (
     <>
       {back}
@@ -85,9 +103,10 @@ export function SpaceLayoutVersionPage() {
         description={`${t("layouts.version", { n: version.version })} · ${t(`layouts.status.${version.status}`)} · ${version.width} × ${version.height}`}
       />
       <LayoutVersionDrawing
-        key={`${organization.id}:${version.id}:${version.width}:${version.height}`}
+        key={`${organization.id}:${version.id}:${version.width}:${version.height}:${reloads}`}
         version={version}
         onSave={handleSave}
+        onReload={handleReload}
         canEdit={organization.role === "owner" || organization.role === "admin"}
         label={t("layouts.drawingLabel", {
           name: layout.name,
