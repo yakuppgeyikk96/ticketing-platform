@@ -67,6 +67,10 @@ test("rejects invalid element fields with their exact paths", () => {
     ["rotation", 360],
     ["rotation", -1],
     ["label", null],
+    ["customType", ""],
+    ["customType", "  "],
+    ["customType", 5],
+    ["customType", null],
     ["unexpected", true],
   ]) {
     const document = fixture();
@@ -79,6 +83,29 @@ test("rejects invalid element fields with their exact paths", () => {
       ),
     );
   }
+});
+
+test("accepts a host-defined custom type on any element and its absence", () => {
+  const document = fixture();
+  document.elements.push({
+    id: "entry",
+    type: "text",
+    x: 20,
+    y: 40,
+    text: "Entry",
+    fontSize: 20,
+    color: "#123456",
+  });
+  assert.equal(validateDocument(document).success, true);
+
+  // The editor does not know which tags exist; any nonempty text is accepted.
+  for (const element of document.elements) element.customType = "seat";
+  const tagged = validateDocument(document);
+  assert.equal(tagged.success, true);
+  assert.deepEqual(
+    tagged.document.elements.map((element) => element.customType),
+    ["seat", "seat"],
+  );
 });
 
 test("rejects duplicate IDs, missing fields and sparse elements", () => {

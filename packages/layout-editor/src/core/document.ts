@@ -20,6 +20,7 @@ export interface RectangleElement {
   rotation: number;
   label: string;
   style: RectangleStyle;
+  customType?: string | undefined;
 }
 
 export interface TextElement {
@@ -33,6 +34,7 @@ export interface TextElement {
   /** Clockwise degrees around the text bounds center; omitted means zero. */
   rotation?: number | undefined;
   color: string;
+  customType?: string | undefined;
 }
 
 // Additional element types will extend this union as they are implemented.

@@ -89,6 +89,13 @@ export function validateDocument(value: unknown): DocumentValidationResult {
       }
 
       if (
+        element.customType !== undefined &&
+        (typeof element.customType !== "string" || !element.customType.trim())
+      ) {
+        issue([...path, "customType"], "Expected a nonempty customType");
+      }
+
+      if (
         element.type === "rectangle" ||
         (element.type === "text" && element.rotation !== undefined)
       ) {
@@ -102,7 +109,17 @@ export function validateDocument(value: unknown): DocumentValidationResult {
       if (element.type === "text") {
         keys(
           element,
-          ["id", "type", "x", "y", "text", "fontSize", "color", "rotation"],
+          [
+            "id",
+            "type",
+            "x",
+            "y",
+            "text",
+            "fontSize",
+            "color",
+            "rotation",
+            "customType",
+          ],
           path,
         );
 
@@ -139,6 +156,7 @@ export function validateDocument(value: unknown): DocumentValidationResult {
           "rotation",
           "label",
           "style",
+          "customType",
         ],
         path,
       );
