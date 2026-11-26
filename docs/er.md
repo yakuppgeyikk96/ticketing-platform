@@ -9,6 +9,7 @@ erDiagram
     text full_name
     timestamptz email_verified_at
     timestamptz deleted_at
+    text locale
   }
 
   organizations {
@@ -40,6 +41,34 @@ erDiagram
     int capacity
   }
 
+  spaces {
+    uuid id PK
+    uuid organization_id FK
+    uuid venue_id FK
+    text name
+    text slug
+    int capacity
+  }
+
+  space_layouts {
+    uuid id PK
+    uuid organization_id FK
+    uuid space_id FK
+    text name
+  }
+
+  space_layout_versions {
+    uuid id PK
+    uuid organization_id FK
+    uuid layout_id FK
+    int version
+    text status
+    int width
+    int height
+    jsonb document
+    int revision
+  }
+
   events {
     uuid id PK
     uuid organization_id FK
@@ -52,10 +81,20 @@ erDiagram
     uuid id PK
     uuid organization_id FK
     uuid event_id FK
-    uuid venue_id FK
+    uuid space_id FK
     timestamptz starts_at
     timestamptz ends_at
     text status
+  }
+
+  outbox {
+    uuid id PK
+    text type
+    jsonb payload
+    int attempts
+    timestamptz next_attempt_at
+    timestamptz locked_at
+    timestamptz processed_at
   }
 
   %% users N-N organizations, bridged by organization_members
@@ -66,5 +105,9 @@ erDiagram
   organizations ||--o{ venues : "owns (1-N)"
   organizations ||--o{ events : "organizes (1-N)"
   events ||--o{ occurrences : "has (1-N)"
-  venues ||--o{ occurrences : "hosts (1-N)"
+  venues ||--o{ spaces : "contains (1-N)"
+  spaces ||--o{ occurrences : "hosts (1-N)"
+  spaces ||--o{ space_layouts : "is drawn as (1-N)"
+  space_layouts ||--o{ space_layout_versions : "has versions (1-N)"
+  %% outbox has no foreign keys: the worker's queue, not tenant data
 ```
