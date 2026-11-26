@@ -376,6 +376,22 @@ test("invalid drawings and revisions return validation errors without saving", a
       "document/elements/0/color",
     ],
     [
+      "empty custom type",
+      {
+        document: withElements([{ ...stage, customType: "" }]),
+        expectedRevision: 0,
+      },
+      "document/elements/0/customType",
+    ],
+    [
+      "blank custom type",
+      {
+        document: withElements([{ ...entry, customType: "  " }]),
+        expectedRevision: 0,
+      },
+      "document/elements/0/customType",
+    ],
+    [
       "negative revision",
       { document: valid, expectedRevision: -1 },
       "expectedRevision",
@@ -393,6 +409,34 @@ test("invalid drawings and revisions return validation errors without saving", a
     );
   }
   await assertUntouched(version.id);
+});
+
+test("a drawing keeps its elements' custom types through save and read", async () => {
+  const { layout, version } = await createDraft();
+  const drawing = stageDrawing(version.width, version.height);
+  const [stage, entry] = drawing.elements;
+  assert.ok(stage && entry);
+  // One tagged rectangle, one tagged text; the API stores the tag as given.
+  const document = {
+    ...drawing,
+    elements: [
+      { ...stage, customType: "standing" },
+      { ...entry, customType: "seat" },
+    ],
+  };
+
+  const saved = await save(owner, layout.id, version.id, {
+    document,
+    expectedRevision: 0,
+  });
+  assert.equal(saved.statusCode, 200);
+
+  const res = await detail(owner, layout.id, version.id);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(
+    spaceLayoutVersionResponseSchema.parse(res.json()).version.document,
+    document,
+  );
 });
 
 test("saving rejects missing and mismatched path relationships", async () => {

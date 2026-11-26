@@ -323,6 +323,7 @@ const rectangleStyleSchema = z.strictObject({
 const rectangleElementSchema = z.strictObject({
   id: z.string().regex(/\S/),
   type: z.literal("rectangle"),
+  customType: z.string().regex(/\S/).optional(),
   x: z.number(),
   y: z.number(),
   width: z.number().positive(),
@@ -335,6 +336,7 @@ const rectangleElementSchema = z.strictObject({
 const textElementSchema = z.strictObject({
   id: z.string().regex(/\S/),
   type: z.literal("text"),
+  customType: z.string().regex(/\S/).optional(),
   x: z.number(),
   y: z.number(),
   text: z.string(),
