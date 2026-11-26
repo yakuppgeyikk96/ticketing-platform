@@ -78,6 +78,14 @@ manual panning. A stationary pointer is reprojected after each scroll so the
 preview remains attached to it. Release, Escape, cancellation, lost capture, tab
 hiding and window blur stop auto-pan. Auto-pan is view state; the completed draw
 or move still creates only one document edit.
+The toolbar's Add text action inserts a text element at the center of the current
+viewport with a font size of 24 drawing units, selects it and commits one undoable
+change. `addTextLabel` localizes the button and `newTextLabel` supplies the initial
+text; custom controls can call `addText()` through the editor ref. Text elements
+move, rotate, duplicate, reorder and delete like rectangles. They have no resize
+handles: the inspector's font size field (`positionMessages.fontSize`) changes
+their size, and its label field edits the text. Text is a single line. The core
+exposes `updateText` for React-free consumers.
 The Delete action is disabled without a selection. Delete or Backspace removes
 the selected rectangle when the scene has focus; input fields and composing text
 are excluded. Deletion clears selection, returns focus to the scene, and creates
@@ -134,8 +142,10 @@ undo entry; Escape restores the committed field value. Empty and nonfinite input
 shows an error without changing the document. Selection, dragging, and undo/redo
 refresh the displayed coordinates. Unchanged values do not create history entries.
 `initialDocument` is initialization-only; remount with a new key to open another
-document. `LayoutPreview` remains read-only. Changes are local and are not saved to
-the server.
+document. `LayoutPreview` remains read-only. The editor never talks to a server:
+the host receives each committed document through `onDocumentChange` and decides
+when to save it. The organizer dashboard saves drafts on an explicit Save with a
+revision check; the demo only reads and writes local files.
 
 The labeled areas are decorative rectangles, not ticketing sections. JSON is
 available below the preview for inspection.

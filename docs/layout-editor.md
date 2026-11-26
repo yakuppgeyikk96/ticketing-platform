@@ -38,10 +38,11 @@ element and controls, and release commits a single undoable bounds change. Escap
 or lost pointer capture restores the original geometry. Edge panning also works
 while resizing. Numeric property fields remain the keyboard alternative.
 
-Start with one selected element at a time. Multi-selection, groups, snapping,
-polygons, free text elements, image uploads, sections, seats, collaboration, and
-automatic saving are later additions. Rectangle labels are plain text. The first
-editor does not imply any ticket inventory.
+Start with one selected element at a time. Snapping (while Alt/Option is held)
+and free text elements have since shipped. Multi-selection, groups, polygons,
+image uploads, sections, seats, collaboration, and automatic saving are later
+additions. Rectangle labels are plain text. The first editor does not imply any
+ticket inventory.
 
 ## Document format
 
@@ -98,16 +99,28 @@ Use a JSON document with an explicit format version. Example:
 
 ## React interface and state ownership
 
-Proposed public surface:
+Public surface as shipped:
 
 ```tsx
-<LayoutEditor
-  initialDocument={document}
-  readOnly={!canEdit}
-  onDocumentChange={handleDocumentChange}
-  messages={editorMessages}
-/>
+{
+  canEdit ? (
+    <LayoutEditor
+      initialDocument={document}
+      label={label}
+      onDocumentChange={handleDocumentChange}
+      positionMessages={inspectorMessages}
+      undoLabel={undoLabel}
+    />
+  ) : (
+    <LayoutPreview document={document} label={label} />
+  );
+}
 ```
+
+The first design proposed a `readOnly` prop and a single `messages` object.
+Neither exists: the host renders `LayoutPreview` for read-only viewing, and
+localized text arrives as `positionMessages` for the inspector plus one `*Label`
+prop per toolbar and status control.
 
 The editor owns its live document and history after initialization. During a drag,
 it updates a transient preview without emitting full document snapshots to the
@@ -118,9 +131,10 @@ selection do not.
 
 `onDocumentChange` receives the committed document, including undo/redo results.
 The host retains the latest committed snapshot for an explicit Save action. Never
-mutate an object already delivered to the host. Read-only mode prevents all
-document-changing commands, including keyboard commands, while allowing navigation
-and inspection. Server-side draft checks remain mandatory.
+mutate an object already delivered to the host. `LayoutPreview` has no
+document-changing commands, pointer or keyboard; it fits the whole document to
+its container and has no pan, zoom or selection. Server-side draft checks remain
+mandatory.
 
 `initialDocument` is initialization-only, not a controlled prop. Switching layout
 versions remounts the editor with a version-specific React key. Refetching the same
@@ -128,8 +142,8 @@ version must not replace unsaved work. Explicit reload and conflict-resolution
 flows must warn before discarding edits. The host owns dirty-state and navigation
 warnings; leaving during an unfinished gesture cancels it.
 
-Localize built-in UI through a messages interface supplied by the host. The editor
-must not depend on the dashboard's i18next instance or global CSS. Scope its styles
+Localize built-in UI through the label props and `positionMessages` supplied by
+the host. The editor must not depend on the dashboard's i18next instance or global CSS. Scope its styles
 and expose documented CSS variables for theming.
 
 ## Extensibility
@@ -164,9 +178,13 @@ snapshot must not mark newer local changes as saved.
 
 The version's existing width/height initialize the first document. If dimensions
 also live in persisted JSON, validate equality and update both atomically; do not
-allow conflicting values. Exact storage and save endpoints will be decided after
-the document prototype, before dashboard saving is implemented. Existing layout
-versions without drawing data open an empty document at their stored dimensions.
+allow conflicting values. The document is stored in
+`space_layout_versions.document` (jsonb) next to an integer `revision`. The
+dashboard saves it with
+`PUT …/layouts/:layoutId/versions/:versionId/document` and a body of
+`{ document, expectedRevision }`; a stale revision or a version that is no longer
+a draft returns 409. Existing layout versions without drawing data open an empty
+document at their stored dimensions.
 
 ## Rendering and performance gate
 
@@ -180,7 +198,7 @@ show a bottleneck. No Canvas production adapter is planned now.
 The package exposes a read-only `LayoutPreview` from `@ticketing/layout-editor/react`.
 It accepts a validated document and an accessible label, renders geometry and labels
 in array order, and supports host styling through `className` and `style`. The root
-entry stays React-free. Label fitting and editing controls are later steps.
+entry stays React-free. Label fitting is a later step.
 
 The standalone comparison prototype remains available for further measurements.
 Do not implement multiple production renderers merely for abstraction.
@@ -208,3 +226,7 @@ Every event listener and animation frame must be cleaned up on unmount.
    edit revision checks, and unsaved-change handling.
 6. Extend with visual elements, then sections and seats, preserving the separation
    between drawing and ticketing behavior.
+
+Steps 1 to 5 are done. Step 6 has started: text elements are the second element
+type. The internal element registry described under Extensibility does not exist
+yet; rectangle and text are handled by explicit branches.
