@@ -286,6 +286,12 @@ export const tr = {
       height: "Yükseklik",
       rotation: "Dönüş (°)",
       label: "Etiket",
+      customType: "Tür",
+      noCustomType: "Yok",
+      customTypes: {
+        seat: "Koltuk",
+        standing: "Ayakta alan",
+      },
       fill: "Dolgu",
       stroke: "Kenarlık",
       textColor: "Yazı rengi",

@@ -102,6 +102,69 @@ test("the library position panel renders host messages and committed coordinates
   assert.notMatch(html, /aria-invalid="true"/);
 });
 
+function customTypePanel(
+  customType: string | undefined,
+  customTypes: { value: string; label: string }[] | undefined,
+) {
+  const element = document().elements[0];
+  if (!element) throw new Error("Missing fixture rectangle");
+  const fail = () => {
+    throw new Error("Rendering must not edit the document");
+  };
+  return renderToStaticMarkup(
+    <PositionPanel
+      element={customType === undefined ? element : { ...element, customType }}
+      messages={{
+        title: "Konum",
+        hint: "Enter ile uygula",
+        invalidNumber: "Geçersiz sayı",
+        customType: "Tür",
+        noCustomType: "Yok",
+      }}
+      customTypes={customTypes}
+      onCustomTypeChange={fail}
+      onMove={fail}
+      onResize={fail}
+      onRotate={fail}
+      onLabelChange={fail}
+      onColorChange={fail}
+    />,
+  );
+}
+
+test("the custom type field lists host options and marks the element's current one", () => {
+  const types = [
+    { value: "seat", label: "Koltuk" },
+    { value: "standing", label: "Ayakta alan" },
+  ];
+  const untagged = customTypePanel(undefined, types);
+  assert.include(untagged, ">Tür</label>");
+  assert.include(untagged, '<option value="" selected="">Yok</option>');
+  assert.include(untagged, '<option value="seat">Koltuk</option>');
+  assert.include(untagged, '<option value="standing">Ayakta alan</option>');
+
+  const tagged = customTypePanel("standing", types);
+  assert.include(
+    tagged,
+    '<option value="standing" selected="">Ayakta alan</option>',
+  );
+  assert.include(tagged, '<option value="">Yok</option>');
+});
+
+test("a custom type the host no longer offers stays visible and selected", () => {
+  const html = customTypePanel("vip", [{ value: "seat", label: "Koltuk" }]);
+  assert.include(html, '<option value="vip" selected="">vip</option>');
+  assert.include(html, '<option value="seat">Koltuk</option>');
+});
+
+test("the custom type field is absent unless the host supplies types", () => {
+  for (const types of [undefined, []]) {
+    const html = customTypePanel("seat", types);
+    assert.notInclude(html, "<select");
+    assert.notInclude(html, "Tür");
+  }
+});
+
 test("the inspector reserves space and shows host text before selection", () => {
   const html = renderToStaticMarkup(
     <LayoutEditor

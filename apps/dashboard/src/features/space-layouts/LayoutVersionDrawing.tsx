@@ -13,6 +13,10 @@ import { describeError } from "../../api/errors.ts";
 import { saveBlock } from "./saveState.ts";
 import styles from "./LayoutVersionDrawing.module.css";
 
+// Tags an organizer can put on drawn elements. The editor only stores them;
+// what a seat or a standing area means is decided here, in the host.
+const customTypeValues = ["seat", "standing"] as const;
+
 function UnsavedDrawingGuard() {
   const { t } = useTranslation();
   const blocker = useBlocker(
@@ -215,6 +219,10 @@ export function LayoutVersionDrawing({
             deleteLabel={t("layouts.editor.delete")}
             selectToolLabel={t("layouts.editor.select")}
             drawRectangleLabel={t("layouts.editor.drawRectangle")}
+            customTypes={customTypeValues.map((value) => ({
+              value,
+              label: t(`layouts.editor.customTypes.${value}`),
+            }))}
             positionMessages={{
               title: t("layouts.editor.properties"),
               hint: t("layouts.editor.propertiesHint"),
@@ -226,6 +234,8 @@ export function LayoutVersionDrawing({
               height: t("layouts.editor.height"),
               rotation: t("layouts.editor.rotation"),
               label: t("layouts.editor.label"),
+              customType: t("layouts.editor.customType"),
+              noCustomType: t("layouts.editor.noCustomType"),
               fill: t("layouts.editor.fill"),
               stroke: t("layouts.editor.stroke"),
               textColor: t("layouts.editor.textColor"),

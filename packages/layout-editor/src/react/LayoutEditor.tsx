@@ -11,7 +11,11 @@ import { Scene, type SceneHandle } from "./Scene.tsx";
 import { createDefaultRectangle } from "./newRectangle.ts";
 import { useLayoutHistory, type HistoryState } from "./useLayoutHistory.ts";
 import { useRectangleDrag } from "./useRectangleDrag.ts";
-import { PositionPanel, type PositionPanelMessages } from "./PositionPanel.tsx";
+import {
+  PositionPanel,
+  type CustomTypeOption,
+  type PositionPanelMessages,
+} from "./PositionPanel.tsx";
 import {
   CursorPosition,
   type CursorPositionHandle,
@@ -56,6 +60,11 @@ export interface LayoutEditorProps {
   onHistoryChange?: (state: HistoryState) => void;
   /** Supply localized messages to show the built-in position panel. */
   positionMessages?: PositionPanelMessages;
+  /**
+   * Tags the user may attach to elements, stored as `customType`. Their meaning
+   * belongs to the host. Omit to hide the field.
+   */
+  customTypes?: readonly CustomTypeOption[];
   fitToScreenLabel?: string;
   zoomLabel?: string;
   cursorLabel?: string;
@@ -83,6 +92,7 @@ export function LayoutEditor({
   onDocumentChange,
   onHistoryChange,
   positionMessages,
+  customTypes,
   fitToScreenLabel = "Fit to screen",
   zoomLabel = "Zoom",
   cursorLabel = "Pointer coordinates",
@@ -430,6 +440,8 @@ export function LayoutEditor({
                   onReorder: reorder,
                 }}
                 onTextChange={history.updateText}
+                customTypes={customTypes}
+                onCustomTypeChange={history.setCustomType}
                 onMove={move}
                 onResize={resize}
                 onRotate={rotate}

@@ -16,6 +16,10 @@ export interface PositionPanelMessages {
   height?: string;
   rotation?: string;
   label?: string;
+  /** Name of the custom type field; shown only when the host supplies types. */
+  customType?: string;
+  /** Option that clears the custom type. */
+  noCustomType?: string;
   fill?: string;
   stroke?: string;
   textColor?: string;
@@ -32,6 +36,52 @@ export interface PositionPanelMessages {
   sendBackward?: string;
   bringToFront?: string;
   sendToBack?: string;
+}
+
+/** A tag the host lets the user attach to elements, with its display name. */
+export interface CustomTypeOption {
+  /** Written to the document as `customType`. */
+  value: string;
+  /** Shown in the inspector, in the host application's language. */
+  label: string;
+}
+
+function CustomTypeField({
+  label,
+  noneLabel,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  noneLabel: string;
+  options: readonly CustomTypeOption[];
+  value: string | undefined;
+  onChange: (value: string | undefined) => void;
+}) {
+  const id = useId();
+  // A document may carry a tag the host no longer offers. Keep it selectable
+  // so that opening the inspector never changes or hides it.
+  const unknown =
+    value !== undefined && !options.some((option) => option.value === value);
+  return (
+    <div className="le-editor__field le-editor__field--wide">
+      <label htmlFor={id}>{label}</label>
+      <select
+        id={id}
+        value={value ?? ""}
+        onChange={(event) => onChange(event.currentTarget.value || undefined)}
+      >
+        <option value="">{noneLabel}</option>
+        {unknown && <option value={value}>{value}</option>}
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
 }
 
 interface FieldProps {
@@ -111,10 +161,14 @@ export function PositionPanel({
   onLabelChange,
   onTextChange,
   onColorChange,
+  customTypes,
+  onCustomTypeChange,
   layerOrder,
   onDuplicate,
 }: {
   onDuplicate?: () => void;
+  customTypes?: readonly CustomTypeOption[] | undefined;
+  onCustomTypeChange?: (id: string, customType: string | undefined) => void;
   layerOrder?: {
     index: number;
     count: number;
@@ -155,6 +209,15 @@ export function PositionPanel({
               : onLabelChange(element.id, value)
           }
         />
+        {customTypes && customTypes.length > 0 && onCustomTypeChange && (
+          <CustomTypeField
+            label={messages.customType ?? "Type"}
+            noneLabel={messages.noCustomType ?? "None"}
+            options={customTypes}
+            value={element.customType}
+            onChange={(value) => onCustomTypeChange(element.id, value)}
+          />
+        )}
         <p className="le-editor__section-label">
           {messages.geometry ?? "Geometry"}
         </p>

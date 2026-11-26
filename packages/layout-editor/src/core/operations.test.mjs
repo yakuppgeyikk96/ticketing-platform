@@ -19,6 +19,7 @@ import {
   deleteRectangle,
   setRectangleLabel,
   setRectangleColor,
+  setElementCustomType,
   createHistory,
   commitDocument,
   undo,
@@ -646,4 +647,52 @@ test("text can be edited, moved, duplicated and restored from history", () => {
     () => setRectangleColor(start, "entry", "fill", "#ffffff"),
     /Rectangle not found/,
   );
+});
+
+test("a custom type can be set, changed and cleared on any element as one edit", () => {
+  const text = {
+    id: "entry",
+    type: "text",
+    x: 20,
+    y: 30,
+    text: "Giriş",
+    fontSize: 20,
+    color: "#123456",
+  };
+  const start = addElement(addRectangle(emptyDocument(), rectangle()), text);
+
+  const seat = setElementCustomType(start, "stage", "seat");
+  assert.equal(seat.elements[0].customType, "seat");
+  assert.deepEqual(
+    { ...seat.elements[0], customType: undefined },
+    {
+      ...start.elements[0],
+      customType: undefined,
+    },
+  );
+  assert.equal(seat.elements[1], start.elements[1]);
+  assert.equal("customType" in start.elements[0], false);
+
+  const tagged = setElementCustomType(seat, "entry", "standing");
+  assert.equal(tagged.elements[1].customType, "standing");
+
+  // Clearing removes the key instead of storing an empty value.
+  const cleared = setElementCustomType(tagged, "stage", undefined);
+  assert.equal("customType" in cleared.elements[0], false);
+  assert.deepEqual(cleared.elements[0], start.elements[0]);
+
+  const history = commitDocument(createHistory(start), seat);
+  assert.deepEqual(undo(history).present, start);
+  assert.deepEqual(redo(undo(history)).present, seat);
+
+  const copy = duplicateElement(seat, "stage", "copy");
+  assert.equal(copy.elements[2].customType, "seat");
+});
+
+test("custom types reject unknown elements and empty values", () => {
+  const start = addRectangle(emptyDocument(), rectangle());
+  assert.throws(() => setElementCustomType(start, "missing", "seat"));
+  assert.throws(() => setElementCustomType(start, "stage", ""));
+  assert.throws(() => setElementCustomType(start, "stage", "  "));
+  assert.equal("customType" in start.elements[0], false);
 });

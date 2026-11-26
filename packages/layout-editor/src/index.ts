@@ -35,6 +35,7 @@ export {
   setRectangleLabel,
   setRectangleColor,
   setRectangleBounds,
+  setElementCustomType,
 } from "./core/operations.ts";
 export type {
   DocumentValidationIssue,

@@ -27,6 +27,7 @@ import {
   duplicateElement,
   deleteElement,
   setRectangleBounds,
+  setElementCustomType,
 } from "../core/operations.ts";
 
 export interface HistoryState {
@@ -109,6 +110,13 @@ export function useLayoutHistory(
         commitDocument(
           current.current,
           setRectangleColor(current.current.present, id, property, color),
+        ),
+      ),
+    setCustomType: (id: string, customType: string | undefined) =>
+      publish(
+        commitDocument(
+          current.current,
+          setElementCustomType(current.current.present, id, customType),
         ),
       ),
     setLabel: (id: string, label: string) =>

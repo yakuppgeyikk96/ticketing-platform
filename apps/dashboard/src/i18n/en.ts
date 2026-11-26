@@ -291,6 +291,12 @@ export const en: Messages<typeof tr> = {
       height: "Height",
       rotation: "Rotation (°)",
       label: "Label",
+      customType: "Type",
+      noCustomType: "None",
+      customTypes: {
+        seat: "Seat",
+        standing: "Standing area",
+      },
       fill: "Fill",
       stroke: "Stroke",
       textColor: "Text color",

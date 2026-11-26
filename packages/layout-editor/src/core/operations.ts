@@ -225,6 +225,30 @@ export function addElement(
   });
 }
 
+/**
+ * Sets or clears the host-defined tag of any element. The editor attaches no
+ * meaning to the value; `undefined` removes the field from the document.
+ */
+export function setElementCustomType(
+  document: LayoutDocument,
+  id: string,
+  customType: string | undefined,
+): LayoutDocument {
+  if (!document.elements.some((element) => element.id === id))
+    throw new Error(`Element not found: ${id}`);
+  return checkedDocument({
+    ...document,
+    elements: document.elements.map((element) => {
+      if (element.id !== id) return element;
+      const next = { ...element };
+      // Absent, never `customType: undefined`: the saved JSON has no such key.
+      delete next.customType;
+      if (customType !== undefined) next.customType = customType;
+      return next;
+    }),
+  });
+}
+
 export type TextChanges = Partial<
   Pick<TextElement, "text" | "fontSize" | "color">
 >;
