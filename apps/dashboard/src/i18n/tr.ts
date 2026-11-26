@@ -40,6 +40,14 @@ export const tr = {
       occurrenceNotFound: "Gösterim bulunamadı",
       invalidTransition:
         "Kayıt bu arada değişmiş; veriler yenilendi, tekrar dene",
+      spaceNotFound: "Salon bulunamadı",
+      layoutVersionNotFound: "Düzen sürümü bulunamadı",
+      layoutVersionChanged:
+        "Bu sürüm sen açtıktan sonra başka biri tarafından değiştirildi",
+      layoutVersionNotDraft: "Yalnızca taslak sürümler düzenlenebilir",
+      layoutDocumentDimensionsMismatch:
+        "Çizimin boyutu sürümün boyutuyla aynı olmalı",
+      bodyTooLarge: "Gönderilen veri çok büyük",
     },
   },
   header: {

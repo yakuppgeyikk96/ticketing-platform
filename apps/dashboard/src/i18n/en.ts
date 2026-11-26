@@ -46,6 +46,14 @@ export const en: Messages<typeof tr> = {
       occurrenceNotFound: "Occurrence not found",
       invalidTransition:
         "This changed in the meantime; data was refreshed, try again",
+      spaceNotFound: "Space not found",
+      layoutVersionNotFound: "Layout version not found",
+      layoutVersionChanged:
+        "Someone else changed this version after you opened it",
+      layoutVersionNotDraft: "Only draft versions can be edited",
+      layoutDocumentDimensionsMismatch:
+        "The drawing must be the same size as its version",
+      bodyTooLarge: "The data sent is too large",
     },
   },
   header: {

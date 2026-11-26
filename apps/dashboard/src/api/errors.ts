@@ -27,6 +27,14 @@ const problemMessageKeys: Record<string, string> = {
   "/problems/venue-not-found": "errors.problems.venueNotFound",
   "/problems/occurrence-not-found": "errors.problems.occurrenceNotFound",
   "/problems/invalid-transition": "errors.problems.invalidTransition",
+  "/problems/space-not-found": "errors.problems.spaceNotFound",
+  "/problems/layout-version-not-found": "errors.problems.layoutVersionNotFound",
+  "/problems/layout-version-changed": "errors.problems.layoutVersionChanged",
+  "/problems/layout-version-not-draft": "errors.problems.layoutVersionNotDraft",
+  "/problems/layout-document-dimensions-mismatch":
+    "errors.problems.layoutDocumentDimensionsMismatch",
+  // Fastify's own 413; the slug is derived from FST_ERR_CTP_BODY_TOO_LARGE.
+  "/problems/ctp-body-too-large": "errors.problems.bodyTooLarge",
 };
 
 // One place turns a failure into words. A screen may override the key for
