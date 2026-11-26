@@ -223,6 +223,26 @@ export function LayoutVersionDrawing({
               value,
               label: t(`layouts.editor.customTypes.${value}`),
             }))}
+            gridMessages={{
+              title: t("layouts.editor.repeatGrid.title"),
+              columns: t("layouts.editor.repeatGrid.columns"),
+              rows: t("layouts.editor.repeatGrid.rows"),
+              columnGap: t("layouts.editor.repeatGrid.columnGap"),
+              rowGap: t("layouts.editor.repeatGrid.rowGap"),
+              direction: t("layouts.editor.repeatGrid.direction"),
+              southEast: t("layouts.editor.repeatGrid.southEast"),
+              southWest: t("layouts.editor.repeatGrid.southWest"),
+              northEast: t("layouts.editor.repeatGrid.northEast"),
+              northWest: t("layouts.editor.repeatGrid.northWest"),
+              letterAxis: t("layouts.editor.repeatGrid.letterAxis"),
+              lettersInRows: t("layouts.editor.repeatGrid.lettersInRows"),
+              lettersInColumns: t("layouts.editor.repeatGrid.lettersInColumns"),
+              preview: t("layouts.editor.repeatGrid.preview"),
+              total: t("layouts.editor.repeatGrid.total"),
+              tooMany: t("layouts.editor.repeatGrid.tooMany"),
+              submit: t("layouts.editor.repeatGrid.submit"),
+              cancel: t("common.cancel"),
+            }}
             positionMessages={{
               title: t("layouts.editor.properties"),
               hint: t("layouts.editor.propertiesHint"),
@@ -252,6 +272,7 @@ export function LayoutVersionDrawing({
               bringToFront: t("layouts.editor.bringToFront"),
               sendToBack: t("layouts.editor.sendToBack"),
               duplicate: t("layouts.editor.duplicate"),
+              repeatGrid: t("layouts.editor.repeatGrid.title"),
             }}
           />
         ) : (
