@@ -6,6 +6,7 @@ import { SelectionOutline } from "./SelectionOutline.tsx";
 import { resizeCursor } from "./resizePreview.ts";
 import { getRectangleCorner } from "../core/geometry.ts";
 import { PositionPanel } from "./PositionPanel.tsx";
+import { GridDialog } from "./GridDialog.tsx";
 
 test("localized drawing tools expose selection mode as the initial active tool", () => {
   const html = renderToStaticMarkup(
@@ -392,4 +393,64 @@ test("the editor owns localized icon history and fullscreen controls without hos
   assert.include(html, 'aria-label="Tam ekran"');
   assert.include(html, 'data-fullscreen-toggle="true"');
   assert.include(html, "<svg");
+});
+
+test("the grid dialog previews continued labels and the number of added elements", () => {
+  const element = document().elements[0];
+  if (!element) throw new Error("Missing fixture rectangle");
+  const fail = () => {
+    throw new Error("Rendering must not edit the document");
+  };
+  const html = renderToStaticMarkup(
+    <GridDialog
+      element={{ ...element, label: "A1" }}
+      messages={{
+        title: "Izgara olarak çoğalt",
+        total: "{count} öğe eklenecek.",
+      }}
+      onSubmit={fail}
+      onClose={fail}
+    />,
+  );
+  assert.include(html, "Izgara olarak çoğalt");
+  // Defaults: 5 columns by 2 rows, growing right and down, letters per row.
+  assert.include(html, 'data-source="true">A1</span>');
+  for (const label of ["A2", "A3", "A4", "B1", "B4"]) {
+    assert.include(html, `>${label}</span>`);
+  }
+  assert.notInclude(html, ">A5</span>");
+  assert.include(html, 'data-more-columns="true"');
+  assert.notInclude(html, "data-more-rows");
+  assert.include(html, "9 öğe eklenecek.");
+  // Untranslated entries fall back to English.
+  assert.include(html, ">Create grid</button>");
+  assert.notMatch(html, /aria-invalid="true"/);
+});
+
+test("the inspector offers the grid action only when the host wires it", () => {
+  const element = document().elements[0];
+  if (!element) throw new Error("Missing fixture rectangle");
+  const fail = () => {
+    throw new Error("Rendering must not edit the document");
+  };
+  const panel = (onRepeatGrid?: () => void) =>
+    renderToStaticMarkup(
+      <PositionPanel
+        element={element}
+        messages={{
+          title: "Konum",
+          hint: "İpucu",
+          invalidNumber: "Geçersiz",
+          repeatGrid: "Izgara olarak çoğalt",
+        }}
+        {...(onRepeatGrid ? { onRepeatGrid } : {})}
+        onMove={fail}
+        onResize={fail}
+        onRotate={fail}
+        onLabelChange={fail}
+        onColorChange={fail}
+      />,
+    );
+  assert.include(panel(fail), ">Izgara olarak çoğalt</button>");
+  assert.notInclude(panel(), "Izgara olarak çoğalt");
 });

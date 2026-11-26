@@ -28,6 +28,8 @@ export interface PositionPanelMessages {
   geometry?: string;
   appearance?: string;
   duplicate?: string;
+  /** Button that opens the grid dialog for the selected element. */
+  repeatGrid?: string;
   layers?: string;
   layerList?: string;
   emptyLayers?: string;
@@ -165,8 +167,10 @@ export function PositionPanel({
   onCustomTypeChange,
   layerOrder,
   onDuplicate,
+  onRepeatGrid,
 }: {
   onDuplicate?: () => void;
+  onRepeatGrid?: () => void;
   customTypes?: readonly CustomTypeOption[] | undefined;
   onCustomTypeChange?: (id: string, customType: string | undefined) => void;
   layerOrder?: {
@@ -196,6 +200,15 @@ export function PositionPanel({
           onClick={onDuplicate}
         >
           {messages.duplicate ?? "Duplicate"}
+        </button>
+      )}
+      {onRepeatGrid && (
+        <button
+          className="le-editor__duplicate"
+          type="button"
+          onClick={onRepeatGrid}
+        >
+          {messages.repeatGrid ?? "Repeat as grid"}
         </button>
       )}
       <div className="le-editor__fields">

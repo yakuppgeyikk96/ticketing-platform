@@ -217,6 +217,19 @@ receives focus. Duplication is a single undoable edit; redo restores the same ID
 The ref exposes `duplicateSelected()`. The React-free `duplicateRectangle` core
 operation accepts the source ID, a caller-supplied new ID and an optional offset.
 
+The inspector's Repeat as grid button (`positionMessages.repeatGrid`) opens a
+modal for the selected element: columns, rows, the gap between cells, one of
+four directions and which axis advances label letters. The source stays in
+place as the first cell; copies carry its size, style, rotation and custom type
+and are appended in front. A label of letters followed by digits (`A1`, `b07`)
+continues away from the source (`A2`, `B1`, … `Z1`, `AA1`); any other label is
+copied unchanged. The dialog previews the cells nearest the source and the
+number of elements it will add, up to 2000 per grid. The whole grid is one
+undoable edit and follows the document axes even when the source is rotated.
+`gridMessages` localizes the dialog; missing entries fall back to English. The
+React-free `repeatElementAsGrid` and `gridLabel` take the distance between cell
+origins instead of a gap.
+
 The Grid toolbar toggle is initially off; `gridLabel` localizes it. It only
 shows/hides grid lines and does not enable snapping. Grid lines cover the document
 boundary and follow the document origin through pan/zoom; when zoomed out,

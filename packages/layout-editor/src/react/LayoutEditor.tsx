@@ -26,7 +26,9 @@ import { LayerList } from "./LayerList.tsx";
 import { EditorIcon } from "./EditorIcon.tsx";
 import type { RectangleBounds } from "../core/geometry.ts";
 import type { LayerAction } from "../core/operations.ts";
+import type { ElementGrid } from "../core/operations.ts";
 import type { DrawnRectangle } from "./useRectangleDraw.ts";
+import { GridDialog, type GridDialogMessages } from "./GridDialog.tsx";
 
 export interface LayoutEditorHandle {
   reorderRectangle: (id: string, action: LayerAction) => void;
@@ -65,6 +67,8 @@ export interface LayoutEditorProps {
    * belongs to the host. Omit to hide the field.
    */
   customTypes?: readonly CustomTypeOption[];
+  /** Localized text of the grid dialog; missing entries fall back to English. */
+  gridMessages?: Partial<GridDialogMessages>;
   fitToScreenLabel?: string;
   zoomLabel?: string;
   cursorLabel?: string;
@@ -93,6 +97,7 @@ export function LayoutEditor({
   onHistoryChange,
   positionMessages,
   customTypes,
+  gridMessages,
   fitToScreenLabel = "Fit to screen",
   zoomLabel = "Zoom",
   cursorLabel = "Pointer coordinates",
@@ -118,6 +123,7 @@ export function LayoutEditor({
   const [zoom, setZoom] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tool, setTool] = useState<"select" | "rectangle">("select");
+  const [gridOpen, setGridOpen] = useState(false);
   const cursor = useRef<CursorPositionHandle>(null);
   const scene = useRef<SceneHandle>(null);
   function select(id: string | null) {
@@ -195,6 +201,21 @@ export function LayoutEditor({
     select(id);
     setTool("select");
     scene.current?.focus();
+  }
+  function openGrid() {
+    if (!selectedId) return;
+    cancelInteractions();
+    setTool("select");
+    setGridOpen(true);
+  }
+  function closeGrid() {
+    setGridOpen(false);
+    scene.current?.focus();
+  }
+  function repeatSelectedAsGrid(grid: ElementGrid) {
+    if (!selectedId) return;
+    history.repeatGrid(selectedId, grid, () => crypto.randomUUID());
+    closeGrid();
   }
   function deleteSelected() {
     if (!selectedId) return;
@@ -432,6 +453,7 @@ export function LayoutEditor({
                 element={selected}
                 messages={positionMessages}
                 onDuplicate={duplicateSelected}
+                onRepeatGrid={openGrid}
                 layerOrder={{
                   index: history.document.elements.findIndex(
                     (element) => element.id === selected.id,
@@ -473,6 +495,15 @@ export function LayoutEditor({
         <span aria-label={zoomLabel}>{Math.round(zoom * 1000) / 10}%</span>
         <CursorPosition ref={cursor} label={cursorLabel} />
       </div>
+      {gridOpen && selected && (
+        <GridDialog
+          key={selected.id}
+          element={selected}
+          messages={gridMessages}
+          onSubmit={repeatSelectedAsGrid}
+          onClose={closeGrid}
+        />
+      )}
     </div>
   );
 }

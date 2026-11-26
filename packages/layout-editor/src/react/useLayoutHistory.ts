@@ -28,6 +28,8 @@ import {
   deleteElement,
   setRectangleBounds,
   setElementCustomType,
+  repeatElementAsGrid,
+  type ElementGrid,
 } from "../core/operations.ts";
 
 export interface HistoryState {
@@ -110,6 +112,13 @@ export function useLayoutHistory(
         commitDocument(
           current.current,
           setRectangleColor(current.current.present, id, property, color),
+        ),
+      ),
+    repeatGrid: (id: string, grid: ElementGrid, newId: () => string) =>
+      publish(
+        commitDocument(
+          current.current,
+          repeatElementAsGrid(current.current.present, id, grid, newId),
         ),
       ),
     setCustomType: (id: string, customType: string | undefined) =>
