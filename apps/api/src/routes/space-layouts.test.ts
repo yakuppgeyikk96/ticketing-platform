@@ -219,6 +219,214 @@ test("a stale save cannot overwrite another user's drawing or advance its revisi
   );
 });
 
+function save(
+  actor: Actor | null,
+  layoutId: string,
+  versionId: string,
+  payload: unknown,
+  params: { organizationId?: string; venueId?: string; spaceId?: string } = {},
+) {
+  return app.inject({
+    method: "PUT",
+    url: `/organizations/${params.organizationId ?? org}/venues/${params.venueId ?? venueId}/spaces/${params.spaceId ?? spaceId}/layouts/${layoutId}/versions/${versionId}/document`,
+    headers: actor ? { cookie: actor.cookie } : {},
+    payload: payload as Record<string, unknown>,
+  });
+}
+
+async function createDraft() {
+  const created = await create(owner);
+  assert.equal(created.statusCode, 201);
+  return createSpaceLayoutResponseSchema.parse(created.json());
+}
+
+// A rejected save must leave the row exactly as it was created.
+async function assertUntouched(versionId: string) {
+  const [row] = await app.db
+    .select({
+      document: spaceLayoutVersions.document,
+      revision: spaceLayoutVersions.revision,
+    })
+    .from(spaceLayoutVersions)
+    .where(eq(spaceLayoutVersions.id, versionId));
+  assert.deepEqual(row, { document: null, revision: 0 });
+}
+
+test("saving a drawing requires a session and the owner or admin role", async () => {
+  const { layout, version } = await createDraft();
+  const payload = {
+    document: stageDrawing(version.width, version.height),
+    expectedRevision: 0,
+  };
+  for (const [actor, status, type] of [
+    [null, 401, "/problems/unauthenticated"],
+    [staff, 403, "/problems/insufficient-role"],
+    [outsider, 404, "/problems/organization-not-found"],
+  ] as const) {
+    const res = await save(actor, layout.id, version.id, payload);
+    assert.equal(res.statusCode, status);
+    assert.equal(problemSchema.parse(res.json()).type, type);
+  }
+  await assertUntouched(version.id);
+});
+
+test("published and archived versions reject saves", async () => {
+  const { layout, version } = await createDraft();
+  const payload = {
+    document: stageDrawing(version.width, version.height),
+    expectedRevision: 0,
+  };
+  for (const status of ["published", "archived"] as const) {
+    await app.db
+      .update(spaceLayoutVersions)
+      .set({ status })
+      .where(eq(spaceLayoutVersions.id, version.id));
+    const res = await save(owner, layout.id, version.id, payload);
+    assert.equal(res.statusCode, 409, status);
+    assert.equal(
+      problemSchema.parse(res.json()).type,
+      "/problems/layout-version-not-draft",
+    );
+  }
+  await assertUntouched(version.id);
+});
+
+test("a drawing whose size differs from its version is rejected", async () => {
+  const { layout, version } = await createDraft();
+  for (const [width, height] of [
+    [version.width + 1, version.height],
+    [version.width, version.height - 1],
+  ] as const) {
+    const res = await save(owner, layout.id, version.id, {
+      document: stageDrawing(width, height),
+      expectedRevision: 0,
+    });
+    assert.equal(res.statusCode, 400);
+    assert.equal(
+      problemSchema.parse(res.json()).type,
+      "/problems/layout-document-dimensions-mismatch",
+    );
+  }
+  await assertUntouched(version.id);
+});
+
+test("invalid drawings and revisions return validation errors without saving", async () => {
+  const { layout, version } = await createDraft();
+  const valid = stageDrawing(version.width, version.height);
+  const [stage, entry] = valid.elements;
+  assert.ok(stage && entry);
+  const withElements = (elements: unknown[]) => ({ ...valid, elements });
+  for (const [name, payload, field] of [
+    [
+      "unsupported format version",
+      { document: { ...valid, formatVersion: 2 }, expectedRevision: 0 },
+      "document/formatVersion",
+    ],
+    [
+      "unknown document key",
+      { document: { ...valid, zoom: 2 }, expectedRevision: 0 },
+      "document",
+    ],
+    [
+      "duplicate element id",
+      {
+        document: withElements([stage, { ...entry, id: stage.id }]),
+        expectedRevision: 0,
+      },
+      "document/elements/1/id",
+    ],
+    [
+      "unknown element type",
+      {
+        document: withElements([{ ...stage, type: "seat" }]),
+        expectedRevision: 0,
+      },
+      "document/elements/0/type",
+    ],
+    [
+      "unknown element key",
+      {
+        document: withElements([{ ...stage, price: 100 }]),
+        expectedRevision: 0,
+      },
+      "document/elements/0",
+    ],
+    [
+      "rotation outside [0, 360)",
+      {
+        document: withElements([{ ...stage, rotation: 360 }]),
+        expectedRevision: 0,
+      },
+      "document/elements/0/rotation",
+    ],
+    [
+      "non-positive width",
+      {
+        document: withElements([{ ...stage, width: 0 }]),
+        expectedRevision: 0,
+      },
+      "document/elements/0/width",
+    ],
+    [
+      "malformed color",
+      {
+        document: withElements([{ ...entry, color: "red" }]),
+        expectedRevision: 0,
+      },
+      "document/elements/0/color",
+    ],
+    [
+      "negative revision",
+      { document: valid, expectedRevision: -1 },
+      "expectedRevision",
+    ],
+    ["missing revision", { document: valid }, "expectedRevision"],
+    ["missing document", { expectedRevision: 0 }, "document"],
+  ] as const) {
+    const res = await save(owner, layout.id, version.id, payload);
+    assert.equal(res.statusCode, 400, name);
+    const problem = problemSchema.parse(res.json());
+    assert.equal(problem.type, "/problems/validation", name);
+    assert.ok(
+      problem.errors?.some((error) => error.field === field),
+      `${name}: expected an error on ${field}, got ${JSON.stringify(problem.errors)}`,
+    );
+  }
+  await assertUntouched(version.id);
+});
+
+test("saving rejects missing and mismatched path relationships", async () => {
+  const { layout, version } = await createDraft();
+  const other = await createDraft();
+  const payload = {
+    document: stageDrawing(version.width, version.height),
+    expectedRevision: 0,
+  };
+  const responses = [
+    await save(owner, randomUUID(), version.id, payload),
+    await save(owner, layout.id, randomUUID(), payload),
+    await save(owner, other.layout.id, version.id, payload),
+    await save(owner, layout.id, version.id, payload, {
+      spaceId: otherSpaceId,
+    }),
+    await save(owner, layout.id, version.id, payload, {
+      spaceId: randomUUID(),
+    }),
+    await save(owner, layout.id, version.id, payload, {
+      venueId: secondVenueId,
+    }),
+  ];
+  for (const res of responses) {
+    assert.equal(res.statusCode, 404);
+    assert.equal(
+      problemSchema.parse(res.json()).type,
+      "/problems/layout-version-not-found",
+    );
+  }
+  await assertUntouched(version.id);
+  await assertUntouched(other.version.id);
+});
+
 test("version detail requires a session and hides another organization's data", async () => {
   const created = await create(owner);
   assert.equal(created.statusCode, 201);
