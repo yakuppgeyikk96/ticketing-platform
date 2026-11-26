@@ -6,7 +6,7 @@ Question: an organization endpoint has two defences, a role check on the route a
 
 - Victim organization **V**: Vera (owner), Selim (staff).
 - Attacker organization **A**: Ali (owner). Ali has no relation to V.
-- Seven attacks in `apps/api/src/routes/tenant-isolation.test.ts`. Each one checks the HTTP answer and then the row in the table, because "404 but the row is gone" is still a breach.
+- Thirteen attacks in `apps/api/src/routes/tenant-isolation.test.ts`: nine on organizations and members, four on layouts (added with run 3). Each one checks the HTTP answer and then the row in the table, because "404 but the row is gone" is still a breach.
 - Each defence removed in turn, tests run, defence restored.
 
 ## The questions the code asks
@@ -46,6 +46,28 @@ Ali sends `DELETE /organizations/A/members/Selim`: his **own** organization, the
 | 1, 2, 5, 6, 7                     | ✔      |                                                          |
 
 This time data was lost. Ali passed questions 2 and 3 honestly, he is an owner of A. Nothing asked whether the record he named belongs to A.
+
+## Run 3: tenant column removed from the layout queries
+
+Attacks 10 to 13 were added for the layout endpoints. Ali names his **own** organization and the victim's venue, space, layout and version ids, so the role check passes.
+
+Step 1: `organization_id` removed from the read query (`getSpaceLayoutVersion`) only.
+
+| attack                 | result | what happened                                                             |
+| ---------------------- | ------ | ------------------------------------------------------------------------- |
+| 11 read the drawing    | ✖      | `200`; Ali received V's drawing                                           |
+| 13 overwrite a drawing | ✖      | `409` instead of `404`; row intact, the `UPDATE` still filtered by tenant |
+| 1 to 10, 12            | ✔      |                                                                           |
+
+Step 2: `organization_id` also removed from the save `UPDATE`.
+
+| attack                 | result | what happened                               |
+| ---------------------- | ------ | ------------------------------------------- |
+| 11 read the drawing    | ✖      | `200`, as in step 1                         |
+| 13 overwrite a drawing | ✖      | `200`; V's drawing replaced, revision now 1 |
+| 1 to 10, 12            | ✔      |                                             |
+
+The save path reads before it writes, and both statements carry the tenant column. Losing the first one leaked the drawing; only losing both lost data. Attacks 10 and 12 kept passing because they go through `getSpace`, which has its own tenant filter.
 
 ## What each defence is for
 

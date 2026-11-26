@@ -2,11 +2,18 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import {
+  createSpaceLayoutResponseSchema,
   membersResponseSchema,
   problemSchema,
+  spaceSchema,
   userOrganizationsResponseSchema,
+  venueSchema,
 } from "@ticketing/contracts";
-import { organizationMembers } from "@ticketing/db";
+import {
+  organizationMembers,
+  spaceLayouts,
+  spaceLayoutVersions,
+} from "@ticketing/db";
 import { and, eq } from "drizzle-orm";
 import {
   addMember,
@@ -30,6 +37,33 @@ let victimOrg: string;
 // The attacker: a real user who owns a different organization.
 let attacker: Actor;
 let attackerOrg: string;
+// The victim's seating plan, and a space the attacker legitimately owns.
+let victimPlan: {
+  venueId: string;
+  spaceId: string;
+  layoutId: string;
+  versionId: string;
+};
+let attackerSpace: { venueId: string; spaceId: string };
+
+async function createSpace(owner: Actor, organizationId: string) {
+  const venue = await app.inject({
+    method: "POST",
+    url: `/organizations/${organizationId}/venues`,
+    headers: { cookie: owner.cookie },
+    payload: { name: `Venue ${randomUUID()}`, timezone: "Europe/Istanbul" },
+  });
+  assert.equal(venue.statusCode, 201);
+  const venueId = venueSchema.parse(venue.json()).id;
+  const space = await app.inject({
+    method: "POST",
+    url: `/organizations/${organizationId}/venues/${venueId}/spaces`,
+    headers: { cookie: owner.cookie },
+    payload: { name: "Ana alan" },
+  });
+  assert.equal(space.statusCode, 201);
+  return { venueId, spaceId: spaceSchema.parse(space.json()).id };
+}
 
 before(async () => {
   app = await startApp();
@@ -39,6 +73,20 @@ before(async () => {
   await mustAddMember(app, victimOwner, victimOrg, victimStaff, "staff");
   attacker = await signUp(app);
   attackerOrg = await createOrg(app, attacker);
+
+  const victimSpace = await createSpace(victimOwner, victimOrg);
+  const created = await app.inject({
+    method: "POST",
+    url: `/organizations/${victimOrg}/venues/${victimSpace.venueId}/spaces/${victimSpace.spaceId}/layouts`,
+    headers: { cookie: victimOwner.cookie },
+    payload: { name: "Tiyatro Düzeni", width: 1200, height: 800 },
+  });
+  assert.equal(created.statusCode, 201);
+  const { layout, version } = createSpaceLayoutResponseSchema.parse(
+    created.json(),
+  );
+  victimPlan = { ...victimSpace, layoutId: layout.id, versionId: version.id };
+  attackerSpace = await createSpace(attacker, attackerOrg);
 });
 after(() => app.close());
 
@@ -187,4 +235,97 @@ test("attack 9: the member list of one organization never includes another's mem
   assert.equal(res.statusCode, 200);
   const emails = membersResponseSchema.parse(res.json()).map((m) => m.email);
   assert.deepEqual(emails, [attacker.email]);
+});
+
+// The attacker always names their own organization, so the role check passes.
+// The two routes differ in how much of the rest of the path is the victim's.
+function layoutPaths(): string[] {
+  const { venueId, spaceId, layoutId, versionId } = victimPlan;
+  const tail = `layouts/${layoutId}/versions/${versionId}`;
+  return [
+    `/organizations/${attackerOrg}/venues/${venueId}/spaces/${spaceId}/${tail}`,
+    `/organizations/${attackerOrg}/venues/${attackerSpace.venueId}/spaces/${attackerSpace.spaceId}/${tail}`,
+  ];
+}
+
+async function victimDrawing() {
+  const [row] = await app.db
+    .select({
+      document: spaceLayoutVersions.document,
+      revision: spaceLayoutVersions.revision,
+    })
+    .from(spaceLayoutVersions)
+    .where(eq(spaceLayoutVersions.id, victimPlan.versionId));
+  return row;
+}
+
+test("attack 10: an owner cannot list another organization's layouts through their own organization", async () => {
+  const res = await app.inject({
+    method: "GET",
+    url: `/organizations/${attackerOrg}/venues/${victimPlan.venueId}/spaces/${victimPlan.spaceId}/layouts`,
+    headers: { cookie: attacker.cookie },
+  });
+
+  assert.equal(res.statusCode, 404);
+  assert.equal(
+    problemSchema.parse(res.json()).type,
+    "/problems/space-not-found",
+  );
+});
+
+test("attack 11: an owner cannot read another organization's drawing through their own organization", async () => {
+  for (const url of layoutPaths()) {
+    const res = await app.inject({
+      method: "GET",
+      url,
+      headers: { cookie: attacker.cookie },
+    });
+
+    assert.equal(res.statusCode, 404, url);
+    assert.equal(
+      problemSchema.parse(res.json()).type,
+      "/problems/layout-version-not-found",
+    );
+  }
+});
+
+test("attack 12: an owner cannot create a layout in another organization's space", async () => {
+  const res = await app.inject({
+    method: "POST",
+    url: `/organizations/${attackerOrg}/venues/${victimPlan.venueId}/spaces/${victimPlan.spaceId}/layouts`,
+    headers: { cookie: attacker.cookie },
+    payload: { name: "Planted", width: 1200, height: 800 },
+  });
+
+  assert.equal(res.statusCode, 404);
+  assert.equal(
+    problemSchema.parse(res.json()).type,
+    "/problems/space-not-found",
+  );
+  const layouts = await app.db
+    .select({ id: spaceLayouts.id })
+    .from(spaceLayouts)
+    .where(eq(spaceLayouts.spaceId, victimPlan.spaceId));
+  assert.deepEqual(layouts, [{ id: victimPlan.layoutId }]);
+});
+
+test("attack 13: an owner cannot overwrite another organization's drawing through their own organization", async () => {
+  for (const url of layoutPaths()) {
+    const res = await app.inject({
+      method: "PUT",
+      url: `${url}/document`,
+      headers: { cookie: attacker.cookie },
+      payload: {
+        document: { formatVersion: 1, width: 1200, height: 800, elements: [] },
+        expectedRevision: 0,
+      },
+    });
+
+    assert.equal(res.statusCode, 404, url);
+    assert.equal(
+      problemSchema.parse(res.json()).type,
+      "/problems/layout-version-not-found",
+    );
+  }
+  assert.deepEqual(await victimDrawing(), { document: null, revision: 0 });
 });
