@@ -36,7 +36,12 @@ export {
   setRectangleColor,
   setRectangleBounds,
   setElementCustomType,
+  repeatElementAsGrid,
+  MAX_GRID_COPIES,
 } from "./core/operations.ts";
+export type { ElementGrid, GridDirection } from "./core/operations.ts";
+export { gridLabel } from "./core/gridLabels.ts";
+export type { GridLetterAxis } from "./core/gridLabels.ts";
 export type {
   DocumentValidationIssue,
   DocumentValidationResult,

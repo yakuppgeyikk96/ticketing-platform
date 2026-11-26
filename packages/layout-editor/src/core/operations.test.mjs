@@ -20,6 +20,8 @@ import {
   setRectangleLabel,
   setRectangleColor,
   setElementCustomType,
+  repeatElementAsGrid,
+  MAX_GRID_COPIES,
   createHistory,
   commitDocument,
   undo,
@@ -695,4 +697,190 @@ test("custom types reject unknown elements and empty values", () => {
   assert.throws(() => setElementCustomType(start, "stage", ""));
   assert.throws(() => setElementCustomType(start, "stage", "  "));
   assert.equal("customType" in start.elements[0], false);
+});
+
+function counter(prefix = "copy") {
+  let next = 0;
+  return () => `${prefix}-${++next}`;
+}
+
+function seat(overrides = {}) {
+  return {
+    ...rectangle("a1"),
+    x: 100,
+    y: 200,
+    width: 20,
+    height: 20,
+    rotation: 0,
+    label: "A1",
+    customType: "seat",
+    ...overrides,
+  };
+}
+
+function grid(overrides = {}) {
+  return {
+    columns: 3,
+    rows: 2,
+    columnStep: 30,
+    rowStep: 40,
+    direction: "south-east",
+    letterAxis: "rows",
+    ...overrides,
+  };
+}
+
+test("a grid keeps the source in place and appends numbered copies row by row", () => {
+  const start = addRectangle(emptyDocument(), seat());
+  const result = repeatElementAsGrid(start, "a1", grid(), counter());
+
+  assert.equal(result.elements[0], start.elements[0]);
+  assert.deepEqual(
+    result.elements.map(({ id, label, x, y }) => [id, label, x, y]),
+    [
+      ["a1", "A1", 100, 200],
+      ["copy-1", "A2", 130, 200],
+      ["copy-2", "A3", 160, 200],
+      ["copy-3", "B1", 100, 240],
+      ["copy-4", "B2", 130, 240],
+      ["copy-5", "B3", 160, 240],
+    ],
+  );
+  for (const copy of result.elements.slice(1)) {
+    assert.equal(copy.customType, "seat");
+    assert.equal(copy.width, 20);
+    assert.deepEqual(copy.style, start.elements[0].style);
+    assert.notEqual(copy.style, start.elements[0].style);
+  }
+  assert.equal(start.elements.length, 1);
+});
+
+test("the grid grows away from the source in each of the four directions", () => {
+  const start = addRectangle(emptyDocument(), seat());
+  for (const [direction, x, y] of [
+    ["south-east", 130, 240],
+    ["south-west", 70, 240],
+    ["north-east", 130, 160],
+    ["north-west", 70, 160],
+  ]) {
+    const result = repeatElementAsGrid(
+      start,
+      "a1",
+      grid({ columns: 2, rows: 2, direction }),
+      counter(),
+    );
+    // The far corner is one column and one row away, always labelled B2.
+    const corner = result.elements.at(-1);
+    assert.deepEqual([corner.label, corner.x, corner.y], ["B2", x, y]);
+  }
+});
+
+test("letters can run along columns, and other labels are copied unchanged", () => {
+  const start = addRectangle(emptyDocument(), seat());
+  const swapped = repeatElementAsGrid(
+    start,
+    "a1",
+    grid({ letterAxis: "columns" }),
+    counter(),
+  );
+  assert.deepEqual(
+    swapped.elements.map((element) => element.label),
+    ["A1", "B1", "C1", "A2", "B2", "C2"],
+  );
+
+  const plain = addRectangle(emptyDocument(), seat({ label: "Masa" }));
+  const copied = repeatElementAsGrid(plain, "a1", grid(), counter());
+  assert.deepEqual(
+    copied.elements.map((element) => element.label),
+    Array(6).fill("Masa"),
+  );
+});
+
+test("text elements repeat with their text numbered and rotation kept", () => {
+  const start = addElement(emptyDocument(), {
+    id: "row",
+    type: "text",
+    x: 10,
+    y: 10,
+    text: "A1",
+    fontSize: 14,
+    rotation: 90,
+    color: "#123456",
+  });
+  const result = repeatElementAsGrid(
+    start,
+    "row",
+    grid({ columns: 1, rows: 3 }),
+    counter(),
+  );
+  assert.deepEqual(
+    result.elements.map(({ text, x, y, rotation }) => [text, x, y, rotation]),
+    [
+      ["A1", 10, 10, 90],
+      ["B1", 10, 50, 90],
+      ["C1", 10, 90, 90],
+    ],
+  );
+});
+
+test("a whole grid is one undoable edit", () => {
+  const start = addRectangle(emptyDocument(), seat());
+  const result = repeatElementAsGrid(start, "a1", grid(), counter());
+  const history = commitDocument(createHistory(start), result);
+  assert.equal(history.past.length, 1);
+  assert.deepEqual(undo(history).present, start);
+  assert.deepEqual(redo(undo(history)).present, result);
+});
+
+test("a one-cell grid changes nothing and ignores its steps", () => {
+  const start = addRectangle(emptyDocument(), seat());
+  const result = repeatElementAsGrid(
+    start,
+    "a1",
+    grid({ columns: 1, rows: 1, columnStep: NaN, rowStep: 0 }),
+    () => {
+      throw new Error("No ID is needed without copies");
+    },
+  );
+  assert.deepEqual(result, start);
+  // A single row never uses the row step.
+  const row = repeatElementAsGrid(
+    start,
+    "a1",
+    grid({ rows: 1, rowStep: 0 }),
+    counter(),
+  );
+  assert.equal(row.elements.length, 3);
+});
+
+test("invalid grids and colliding IDs add nothing", () => {
+  const start = addRectangle(emptyDocument(), seat());
+  for (const overrides of [
+    { columns: 0 },
+    { rows: -1 },
+    { columns: 1.5 },
+    { columnStep: 0 },
+    { columnStep: -30 },
+    { rowStep: Infinity },
+    { rowStep: NaN },
+    { columns: MAX_GRID_COPIES + 2, rows: 1 },
+    { columns: 50, rows: 50 },
+  ]) {
+    assert.throws(
+      () => repeatElementAsGrid(start, "a1", grid(overrides), counter()),
+      JSON.stringify(overrides),
+    );
+  }
+  assert.throws(() => repeatElementAsGrid(start, "missing", grid(), counter()));
+  assert.throws(() => repeatElementAsGrid(start, "a1", grid(), () => "same"));
+  assert.throws(() => repeatElementAsGrid(start, "a1", grid(), () => "a1"));
+  assert.equal(start.elements.length, 1);
+
+  const most = repeatElementAsGrid(
+    start,
+    "a1",
+    grid({ columns: MAX_GRID_COPIES + 1, rows: 1 }),
+    counter(),
+  );
+  assert.equal(most.elements.length, MAX_GRID_COPIES + 1);
 });

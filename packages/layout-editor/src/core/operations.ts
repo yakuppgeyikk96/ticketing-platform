@@ -7,6 +7,7 @@ import type {
 } from "./document.ts";
 import { validateDocument } from "./validation.ts";
 import type { RectangleBounds } from "./geometry.ts";
+import { gridLabel, type GridLetterAxis } from "./gridLabels.ts";
 
 /** Applies position and dimensions atomically, preserving rotation and styling. */
 export function setRectangleBounds(
@@ -355,6 +356,91 @@ export function duplicateElement(
     id: newId,
     x: source.x + 24,
     y: source.y + 24,
+  });
+}
+
+export type GridDirection =
+  "north-east" | "north-west" | "south-east" | "south-west";
+
+export interface ElementGrid {
+  /** Cells per row and per column, counting the source element. */
+  columns: number;
+  rows: number;
+  /** Distance between the origins of neighbouring cells, in document units. */
+  columnStep: number;
+  rowStep: number;
+  /** Where the grid grows from the source, which stays in its corner. */
+  direction: GridDirection;
+  /** Axis along which the letter part of a label such as "A1" advances. */
+  letterAxis: GridLetterAxis;
+}
+
+/** Copies one repeat may add; the editor is not measured beyond this yet. */
+export const MAX_GRID_COPIES = 2000;
+
+/**
+ * Repeats one element as a grid. The source keeps its place and identity; the
+ * copies are appended in front, row by row, and carry its size, style, rotation
+ * and custom type. Labels made of letters and digits continue their sequence
+ * away from the source. The grid follows the document axes even when the
+ * source is rotated.
+ */
+export function repeatElementAsGrid(
+  document: LayoutDocument,
+  id: string,
+  grid: ElementGrid,
+  newId: () => string,
+): LayoutDocument {
+  const source = document.elements.find((element) => element.id === id);
+  if (!source) throw new Error(`Element not found: ${id}`);
+  for (const count of [grid.columns, grid.rows]) {
+    if (!Number.isSafeInteger(count) || count < 1)
+      throw new Error("Grid columns and rows must be positive integers");
+  }
+  const copies = grid.columns * grid.rows - 1;
+  if (copies > MAX_GRID_COPIES)
+    throw new Error(`A grid may add at most ${MAX_GRID_COPIES} elements`);
+  for (const [count, step] of [
+    [grid.columns, grid.columnStep],
+    [grid.rows, grid.rowStep],
+  ] as const) {
+    // A step is only used, and so only checked, along an axis that repeats.
+    if (count > 1 && (!Number.isFinite(step) || step <= 0))
+      throw new Error("Grid steps must be positive finite numbers");
+  }
+  if (copies === 0) return checkedDocument(document);
+
+  const signX = grid.direction.endsWith("east") ? 1 : -1;
+  const signY = grid.direction.startsWith("south") ? 1 : -1;
+  const added: LayoutElement[] = [];
+  for (let row = 0; row < grid.rows; row++) {
+    for (let column = 0; column < grid.columns; column++) {
+      if (row === 0 && column === 0) continue;
+      const position = {
+        id: newId(),
+        x: source.x + signX * column * grid.columnStep,
+        y: source.y + signY * row * grid.rowStep,
+      };
+      added.push(
+        source.type === "text"
+          ? {
+              ...source,
+              ...position,
+              text: gridLabel(source.text, column, row, grid.letterAxis),
+            }
+          : {
+              ...source,
+              ...position,
+              label: gridLabel(source.label, column, row, grid.letterAxis),
+              style: { ...source.style },
+            },
+      );
+    }
+  }
+  // One validation for the whole grid; it also rejects duplicate new IDs.
+  return checkedDocument({
+    ...document,
+    elements: [...document.elements, ...added],
   });
 }
 
