@@ -3,6 +3,8 @@ import {
   zoomAt,
   fitViewport,
   wheelZoomFactor,
+  wheelPanDelta,
+  pinchZoomDelta,
   documentViewportBounds,
 } from "./viewport.ts";
 import { clientToDocument } from "./coordinates.ts";
@@ -115,4 +117,34 @@ test("pointer edits use document coordinates after zoom and host CSS scaling", (
     width: 100,
     height: 200,
   });
+});
+
+test("scrolling pans in CSS pixels, and Shift turns a wheel sideways", () => {
+  const wheel = { deltaX: 0, deltaY: 0, deltaMode: 0, shiftKey: false };
+  expect(wheelPanDelta({ ...wheel, deltaX: 12, deltaY: -30 }, 600)).toEqual({
+    x: 12,
+    y: -30,
+  });
+  expect(wheelPanDelta({ ...wheel, deltaY: 3, deltaMode: 1 }, 600)).toEqual({
+    x: 0,
+    y: 48,
+  });
+  expect(wheelPanDelta({ ...wheel, deltaY: 1, deltaMode: 2 }, 600)).toEqual({
+    x: 0,
+    y: 600,
+  });
+  expect(wheelPanDelta({ ...wheel, deltaY: 100, shiftKey: true }, 600)).toEqual(
+    { x: 100, y: 0 },
+  );
+  // A trackpad already reports both axes; Shift must not discard one.
+  expect(
+    wheelPanDelta({ ...wheel, deltaX: 5, deltaY: 100, shiftKey: true }, 600),
+  ).toEqual({ x: 5, y: 100 });
+});
+
+test("small pinch deltas are amplified; wheel notches are left alone", () => {
+  expect(pinchZoomDelta(2, 0)).toBe(8);
+  expect(pinchZoomDelta(-3.5, 0)).toBe(-14);
+  expect(pinchZoomDelta(100, 0)).toBe(100);
+  expect(pinchZoomDelta(3, 1)).toBe(3);
 });

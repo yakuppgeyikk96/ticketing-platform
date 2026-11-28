@@ -268,7 +268,8 @@ export const en: Messages<typeof tr> = {
       fullscreen: "Full screen",
       exitFullscreen: "Exit full screen",
       redo: "Redo",
-      modifierHint: "Alt/Option: snap while drawing, moving and resizing.",
+      modifierHint:
+        "Drag empty space: select an area. Shift + click: add to the selection. Pan: two fingers, the wheel, or Space + drag. Zoom: Ctrl/Cmd + wheel, or pinch. Alt/Option: snap while drawing, moving and resizing.",
       grid: "Grid",
       fitToScreen: "Fit to screen",
       zoom: "Zoom",
@@ -293,6 +294,8 @@ export const en: Messages<typeof tr> = {
       label: "Label",
       customType: "Type",
       noCustomType: "None",
+      mixedCustomType: "Mixed",
+      multipleSelected: "{count} elements selected",
       customTypes: {
         seat: "Seat",
         standing: "Standing area",

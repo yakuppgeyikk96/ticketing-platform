@@ -520,3 +520,9 @@
   outline: 2px solid var(--le-accent);
   outline-offset: 2px;
 }
+
+.le-editor__delete-selected {
+  margin-top: 16px;
+  margin-bottom: 0;
+  color: var(--le-danger);
+}

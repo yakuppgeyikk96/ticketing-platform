@@ -53,6 +53,34 @@ export function wheelZoomFactor(
   return Math.exp(-Math.max(-240, Math.min(240, pixels)) * 0.002);
 }
 
+/**
+ * Wheel or two-finger scroll as a pan in CSS pixels. A mouse wheel has one
+ * axis, so Shift turns its vertical movement into a horizontal pan.
+ */
+export function wheelPanDelta(
+  event: {
+    deltaX: number;
+    deltaY: number;
+    deltaMode: number;
+    shiftKey: boolean;
+  },
+  pageHeight: number,
+): { x: number; y: number } {
+  const unit =
+    event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? pageHeight : 1;
+  const x = event.deltaX * unit;
+  const y = event.deltaY * unit;
+  return event.shiftKey && x === 0 ? { x: y, y: 0 } : { x, y };
+}
+
+/**
+ * A trackpad pinch arrives as a Ctrl+wheel with small pixel deltas, far finer
+ * than a wheel notch; scale it up so pinching zooms at a usable speed.
+ */
+export function pinchZoomDelta(delta: number, mode: number): number {
+  return mode === 0 && Math.abs(delta) < 50 ? delta * 4 : delta;
+}
+
 let measureContext: CanvasRenderingContext2D | null = null;
 
 export function elementGeometry(element: LayoutElement) {

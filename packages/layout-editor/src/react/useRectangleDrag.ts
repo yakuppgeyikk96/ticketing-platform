@@ -12,24 +12,36 @@ import {
 } from "./alignment.ts";
 import { paintAlignmentGuides } from "./alignmentPreview.ts";
 import { clientToDocument } from "./coordinates.ts";
+import { isAdditive } from "./selection.ts";
 
+/**
+ * Drags the pressed element, or the whole selection when the pressed element
+ * is one of several selected. The preview moves SVG nodes directly; the
+ * document changes once, on release.
+ */
 export function useRectangleDrag(
   document: LayoutDocument,
-  select: (id: string | null) => void,
+  selectedIds: readonly string[],
+  select: (id: string) => void,
   onMove: (id: string, position: { x: number; y: number }) => void,
+  onMoveMany: (ids: readonly string[], delta: { x: number; y: number }) => void,
 ) {
   const drag = useRef<{
     id: string;
+    /** Every element that moves; just `id` unless a group is dragged. */
+    ids: readonly string[];
     original: RectangleGeometry;
     targets: AlignmentBounds[];
     guides: AlignmentGuide[];
     pointerId: number;
+    /** The pressed node holds pointer capture. */
     node: SVGGElement;
+    /** Moving nodes with the transform to restore when the preview ends. */
+    nodes: { node: Element; transform: string }[];
     svg: SVGSVGElement;
     start: { x: number; y: number };
     origin: { x: number; y: number };
     preview: { x: number; y: number };
-    transform: string;
     clientX: number;
     clientY: number;
     startClientX: number;
@@ -38,6 +50,7 @@ export function useRectangleDrag(
     snap: boolean;
   } | null>(null);
   const frame = useRef<number | null>(null);
+  const skipClick = useRef(false);
   function resetPreview() {
     if (frame.current !== null) cancelAnimationFrame(frame.current);
     frame.current = null;
@@ -45,10 +58,12 @@ export function useRectangleDrag(
     drag.current = null;
     if (!active) return;
     paintAlignmentGuides(active.svg, []);
-    active.node.setAttribute("transform", active.transform);
-    active.svg
-      .querySelector("[data-selection-controls]")
-      ?.removeAttribute("transform");
+    for (const { node, transform } of active.nodes)
+      node.setAttribute("transform", transform);
+    for (const controls of active.svg.querySelectorAll(
+      "[data-selection-controls]",
+    ))
+      controls.removeAttribute("transform");
     if (active.node.hasPointerCapture(active.pointerId))
       active.node.releasePointerCapture(active.pointerId);
   }
@@ -92,6 +107,7 @@ export function useRectangleDrag(
       const matrix = active.svg.getScreenCTM();
       const scaleX = matrix ? Math.hypot(matrix.a, matrix.b) : 1;
       const scaleY = matrix ? Math.hypot(matrix.c, matrix.d) : 1;
+      // A group snaps by the pressed element; the others keep their offsets.
       const aligned = alignDraggedRectangle(
         active.original,
         active.preview,
@@ -105,15 +121,15 @@ export function useRectangleDrag(
     frame.current = requestAnimationFrame(() => {
       frame.current = null;
       if (drag.current !== active) return;
-      const transform = `translate(${active.preview.x - active.origin.x} ${active.preview.y - active.origin.y}) ${active.transform}`;
+      const translate = `translate(${active.preview.x - active.origin.x} ${active.preview.y - active.origin.y})`;
       paintAlignmentGuides(active.svg, active.guides);
-      active.node.setAttribute("transform", transform);
-      active.svg
-        .querySelector("[data-selection-controls]")
-        ?.setAttribute(
-          "transform",
-          `translate(${active.preview.x - active.origin.x} ${active.preview.y - active.origin.y})`,
-        );
+      for (const { node, transform } of active.nodes)
+        node.setAttribute("transform", `${translate} ${transform}`);
+      // Every outline on screen belongs to a moving element.
+      for (const controls of active.svg.querySelectorAll(
+        "[data-selection-controls]",
+      ))
+        controls.setAttribute("transform", translate);
     });
   }
   useAltSnap((pressed) => {
@@ -138,8 +154,22 @@ export function useRectangleDrag(
           clientY: active.clientY,
         });
     },
+    clearClick: () => {
+      skipClick.current = false;
+    },
+    consumeClick: () => {
+      const skip = skipClick.current;
+      skipClick.current = false;
+      return skip;
+    },
     start: (id, event) => {
       if (event.button !== 0 || drag.current) return;
+      // Shift/Ctrl/Cmd-click toggles the element on click instead of moving it.
+      // Stop here so the scene does not start an area selection under it.
+      if (isAdditive(event)) {
+        event.stopPropagation();
+        return;
+      }
       const svg = event.currentTarget.ownerSVGElement;
       if (!svg) return;
       const start = point(svg, event);
@@ -148,22 +178,35 @@ export function useRectangleDrag(
       event.preventDefault();
       event.stopPropagation();
       event.currentTarget.focus();
-      select(id);
+      // Pressing a member of a group drags the group and keeps the selection;
+      // pressing anything else selects it alone.
+      const group = selectedIds.length > 1 && selectedIds.includes(id);
+      if (!group) select(id);
+      const ids = group ? selectedIds : [id];
+      const moving = new Set(ids);
       const origin = { x: element.x, y: element.y };
       drag.current = {
         id,
+        ids,
         original: elementGeometry(element),
         targets: document.elements
-          .filter((item) => item.id !== id)
+          .filter((item) => !moving.has(item.id))
           .map((item) => rectangleAlignmentBounds(elementGeometry(item))),
         guides: [],
         pointerId: event.pointerId,
         node: event.currentTarget,
+        nodes: Array.from(svg.querySelectorAll("[data-element-id]"))
+          .filter((node) =>
+            moving.has(node.getAttribute("data-element-id") ?? ""),
+          )
+          .map((node) => ({
+            node,
+            transform: node.getAttribute("transform") ?? "",
+          })),
         svg,
         start,
         origin,
         preview: origin,
-        transform: event.currentTarget.getAttribute("transform") ?? "",
         clientX: event.clientX,
         clientY: event.clientY,
         startClientX: event.clientX,
@@ -179,7 +222,16 @@ export function useRectangleDrag(
       updateDrag(event);
       const active = drag.current;
       resetPreview();
-      onMove(active.id, active.preview);
+      if (active.ids.length > 1) {
+        // The click that follows a group drag would select the pressed element
+        // alone and dissolve the group that was just moved.
+        skipClick.current = active.moved;
+        if (active.moved)
+          onMoveMany(active.ids, {
+            x: active.preview.x - active.origin.x,
+            y: active.preview.y - active.origin.y,
+          });
+      } else onMove(active.id, active.preview);
     },
     cancel: (event) => {
       if (drag.current?.pointerId === event.pointerId) resetPreview();

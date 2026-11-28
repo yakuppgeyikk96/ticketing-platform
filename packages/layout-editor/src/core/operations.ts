@@ -250,6 +250,68 @@ export function setElementCustomType(
   });
 }
 
+/** Shifts several elements by the same distance as one edit. */
+export function moveElements(
+  document: LayoutDocument,
+  ids: readonly string[],
+  delta: { x: number; y: number },
+): LayoutDocument {
+  const targets = existingIds(document, ids);
+  return checkedDocument({
+    ...document,
+    elements: document.elements.map((element) =>
+      targets.has(element.id)
+        ? { ...element, x: element.x + delta.x, y: element.y + delta.y }
+        : element,
+    ),
+  });
+}
+
+/** Sets or clears the custom type of several elements as one edit. */
+export function setElementsCustomType(
+  document: LayoutDocument,
+  ids: readonly string[],
+  customType: string | undefined,
+): LayoutDocument {
+  const targets = existingIds(document, ids);
+  return checkedDocument({
+    ...document,
+    elements: document.elements.map((element) => {
+      if (!targets.has(element.id)) return element;
+      const next = { ...element };
+      delete next.customType;
+      if (customType !== undefined) next.customType = customType;
+      return next;
+    }),
+  });
+}
+
+/** Removes several elements as one edit, keeping the order of the rest. */
+export function deleteElements(
+  document: LayoutDocument,
+  ids: readonly string[],
+): LayoutDocument {
+  // Validate before removal so deleting an invalid element cannot hide bad input.
+  checkedDocument(document);
+  const targets = existingIds(document, ids);
+  return {
+    ...document,
+    elements: document.elements.filter((element) => !targets.has(element.id)),
+  };
+}
+
+// A bulk edit that names a missing element is a caller bug, not a partial edit.
+function existingIds(
+  document: LayoutDocument,
+  ids: readonly string[],
+): Set<string> {
+  const present = new Set(document.elements.map((element) => element.id));
+  for (const id of ids) {
+    if (!present.has(id)) throw new Error(`Element not found: ${id}`);
+  }
+  return new Set(ids);
+}
+
 export type TextChanges = Partial<
   Pick<TextElement, "text" | "fontSize" | "color">
 >;

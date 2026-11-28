@@ -6,7 +6,13 @@ import {
   type RefObject,
 } from "react";
 
-import { zoomAt, fitViewport, wheelZoomFactor } from "./viewport.ts";
+import {
+  zoomAt,
+  fitViewport,
+  wheelZoomFactor,
+  wheelPanDelta,
+  pinchZoomDelta,
+} from "./viewport.ts";
 
 /** Viewport state is local to the renderer and never enters document history. */
 export function useSceneViewport(
@@ -15,6 +21,8 @@ export function useSceneViewport(
   onZoomChange?: (zoom: number) => void,
   canZoom?: () => boolean,
   onWheelPosition?: (x: number, y: number) => void,
+  /** The cursor to restore when a pan ends. */
+  idleCursor: () => string = () => "default",
 ) {
   const zoom = useRef(1);
   const offset = useRef({ x: 0, y: 0 });
@@ -61,6 +69,21 @@ export function useSceneViewport(
       if (pan.current || canZoom?.() === false) return;
       const bounds = svg.getBoundingClientRect();
       if (!bounds.width || !bounds.height) return;
+      // Scrolling pans; zooming needs Ctrl/Cmd, which a trackpad pinch sets.
+      if (!event.ctrlKey && !event.metaKey) {
+        const delta = wheelPanDelta(event, size.current.height);
+        offset.current = {
+          x:
+            offset.current.x +
+            (delta.x * size.current.width) / zoom.current / bounds.width,
+          y:
+            offset.current.y +
+            (delta.y * size.current.height) / zoom.current / bounds.height,
+        };
+        paint();
+        onWheelPosition?.(event.clientX, event.clientY);
+        return;
+      }
       const next = zoomAt(
         { ...offset.current, zoom: zoom.current },
         {
@@ -71,7 +94,11 @@ export function useSceneViewport(
             bounds.height,
         },
         zoom.current *
-          wheelZoomFactor(event.deltaY, event.deltaMode, size.current.height),
+          wheelZoomFactor(
+            pinchZoomDelta(event.deltaY, event.deltaMode),
+            event.deltaMode,
+            size.current.height,
+          ),
       );
       offset.current = { x: next.x, y: next.y };
       zoom.current = next.zoom;
@@ -113,7 +140,7 @@ export function useSceneViewport(
     const svg = ref.current;
     if (svg?.hasPointerCapture(active.pointerId))
       svg.releasePointerCapture(active.pointerId);
-    if (svg) svg.style.cursor = "grab";
+    if (svg) svg.style.cursor = idleCursor();
     return true;
   }
   return {
@@ -143,14 +170,9 @@ export function useSceneViewport(
       paint();
     },
     isPanning: () => pan.current !== null,
+    /** The caller decides which press pans: middle button or Space + drag. */
     start: (event: PointerEvent<SVGSVGElement>) => {
-      if (
-        !enabled ||
-        pan.current ||
-        event.button !== 0 ||
-        event.target !== event.currentTarget
-      )
-        return;
+      if (!enabled || pan.current) return false;
       event.preventDefault();
       event.currentTarget.focus();
       pan.current = {
@@ -161,6 +183,7 @@ export function useSceneViewport(
       };
       event.currentTarget.setPointerCapture(event.pointerId);
       event.currentTarget.style.cursor = "grabbing";
+      return true;
     },
     move,
     end: (event: PointerEvent<SVGSVGElement>) => {

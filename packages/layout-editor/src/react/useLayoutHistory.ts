@@ -25,9 +25,11 @@ import {
   setRectangleColor,
   addElement,
   duplicateElement,
-  deleteElement,
   setRectangleBounds,
   setElementCustomType,
+  setElementsCustomType,
+  deleteElements,
+  moveElements,
   repeatElementAsGrid,
   type ElementGrid,
 } from "../core/operations.ts";
@@ -86,11 +88,18 @@ export function useLayoutHistory(
           setRectangleBounds(current.current.present, id, bounds),
         ),
       ),
-    remove: (id: string) =>
+    remove: (ids: readonly string[]) =>
       publish(
         commitDocument(
           current.current,
-          deleteElement(current.current.present, id),
+          deleteElements(current.current.present, ids),
+        ),
+      ),
+    setCustomTypes: (ids: readonly string[], customType: string | undefined) =>
+      publish(
+        commitDocument(
+          current.current,
+          setElementsCustomType(current.current.present, ids, customType),
         ),
       ),
     add: (rectangle: LayoutElement) =>
@@ -147,6 +156,13 @@ export function useLayoutHistory(
         commitDocument(
           current.current,
           resizeRectangle(current.current.present, id, size),
+        ),
+      ),
+    moveMany: (ids: readonly string[], delta: { x: number; y: number }) =>
+      publish(
+        commitDocument(
+          current.current,
+          moveElements(current.current.present, ids, delta),
         ),
       ),
     move: (id: string, position: { x: number; y: number }) =>

@@ -4,6 +4,7 @@ import type { LayerAction, TextChanges } from "../core/operations.ts";
 import { parseFieldNumber } from "./numberField.ts";
 import { LabelField } from "./LabelField.tsx";
 import { ColorField } from "./ColorField.tsx";
+import { sharedCustomType } from "./selection.ts";
 
 export interface PositionPanelMessages {
   title: string;
@@ -28,6 +29,10 @@ export interface PositionPanelMessages {
   geometry?: string;
   appearance?: string;
   duplicate?: string;
+  /** Heading for several selected elements; `{count}` is replaced. */
+  multipleSelected?: string;
+  /** Shown when the selected elements have different custom types. */
+  mixedCustomType?: string;
   /** Button that opens the grid dialog for the selected element. */
   repeatGrid?: string;
   layers?: string;
@@ -48,15 +53,22 @@ export interface CustomTypeOption {
   label: string;
 }
 
+// A blank custom type is rejected by validation, so this can never collide
+// with a tag a document really carries.
+const MIXED = " ";
+
 function CustomTypeField({
   label,
   noneLabel,
+  mixedLabel,
   options,
   value,
   onChange,
 }: {
   label: string;
   noneLabel: string;
+  /** Present when several elements with different types are selected. */
+  mixedLabel?: string | undefined;
   options: readonly CustomTypeOption[];
   value: string | undefined;
   onChange: (value: string | undefined) => void;
@@ -71,9 +83,15 @@ function CustomTypeField({
       <label htmlFor={id}>{label}</label>
       <select
         id={id}
-        value={value ?? ""}
+        value={mixedLabel === undefined ? (value ?? "") : MIXED}
         onChange={(event) => onChange(event.currentTarget.value || undefined)}
       >
+        {mixedLabel !== undefined && (
+          // A state, not a choice: it disappears once one type is applied.
+          <option value={MIXED} disabled>
+            {mixedLabel}
+          </option>
+        )}
         <option value="">{noneLabel}</option>
         {unknown && <option value={value}>{value}</option>}
         {options.map((option) => (
@@ -352,6 +370,57 @@ export function PositionPanel({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Shown instead of the single-element panel when several are selected. */
+export function MultiSelectionPanel({
+  elements,
+  messages,
+  customTypes,
+  onCustomTypeChange,
+  deleteLabel,
+  onDelete,
+}: {
+  elements: readonly LayoutElement[];
+  messages: PositionPanelMessages;
+  customTypes?: readonly CustomTypeOption[] | undefined;
+  onCustomTypeChange: (customType: string | undefined) => void;
+  deleteLabel: string;
+  onDelete: () => void;
+}) {
+  const shared = sharedCustomType(elements);
+  return (
+    <div role="group" aria-label={messages.title}>
+      <p className="le-editor__section-title">{messages.title}</p>
+      <h2 className="le-editor__element-name">
+        {(messages.multipleSelected ?? "{count} elements selected").replace(
+          "{count}",
+          String(elements.length),
+        )}
+      </h2>
+      <div className="le-editor__fields">
+        {customTypes && customTypes.length > 0 && (
+          <CustomTypeField
+            label={messages.customType ?? "Type"}
+            noneLabel={messages.noCustomType ?? "None"}
+            mixedLabel={
+              shared.mixed ? (messages.mixedCustomType ?? "Mixed") : undefined
+            }
+            options={customTypes}
+            value={shared.mixed ? undefined : shared.value}
+            onChange={onCustomTypeChange}
+          />
+        )}
+      </div>
+      <button
+        className="le-editor__duplicate le-editor__delete-selected"
+        type="button"
+        onClick={onDelete}
+      >
+        {deleteLabel}
+      </button>
     </div>
   );
 }

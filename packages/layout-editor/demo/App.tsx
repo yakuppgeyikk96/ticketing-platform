@@ -5,13 +5,13 @@ import { useDocumentFiles } from "./useDocumentFiles.ts";
 import { DemoIcon } from "./DemoIcon.tsx";
 
 export function App() {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const files = useDocumentFiles(exampleDocument, () => {
-    setSelectedId(null);
+    setSelectedIds([]);
   });
   const selected = files.document.elements.find(
-    (element) => element.id === selectedId,
+    (element) => selectedIds.length === 1 && element.id === selectedIds[0],
   );
   return (
     <main className="demo-app">
@@ -74,7 +74,7 @@ export function App() {
           key={files.opened.key}
           initialDocument={files.opened.document}
           onDocumentChange={files.change}
-          onSelectionChange={setSelectedId}
+          onSelectionChange={setSelectedIds}
           positionMessages={{
             title: "Özellikler",
             hint: "Enter veya alandan çıkış uygular; Escape iptal eder.",

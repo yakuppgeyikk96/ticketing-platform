@@ -256,6 +256,8 @@ export function LayoutVersionDrawing({
               label: t("layouts.editor.label"),
               customType: t("layouts.editor.customType"),
               noCustomType: t("layouts.editor.noCustomType"),
+              mixedCustomType: t("layouts.editor.mixedCustomType"),
+              multipleSelected: t("layouts.editor.multipleSelected"),
               fill: t("layouts.editor.fill"),
               stroke: t("layouts.editor.stroke"),
               textColor: t("layouts.editor.textColor"),

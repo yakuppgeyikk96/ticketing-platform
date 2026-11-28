@@ -3,6 +3,7 @@ import type { LayoutElement } from "../core/document.ts";
 
 import type { RectangleGeometry } from "../core/geometry.ts";
 import { elementGeometry } from "./viewport.ts";
+import { isAdditive } from "./selection.ts";
 
 export function rectangleTransform(element: RectangleGeometry): string {
   return `rotate(${element.rotation} ${element.x + element.width / 2} ${element.y + element.height / 2})`;
@@ -11,7 +12,7 @@ export function rectangleTransform(element: RectangleGeometry): string {
 interface Props {
   element: LayoutElement;
   selected?: boolean;
-  onSelect?: (id: string) => void;
+  onSelect?: (id: string, additive: boolean) => void;
   onPointerDown?: (id: string, event: PointerEvent<SVGGElement>) => void;
 }
 
@@ -22,10 +23,12 @@ export function SceneElement({
   onPointerDown,
 }: Props) {
   function selectWithKeyboard(event: KeyboardEvent<SVGGElement>) {
-    if (event.key !== "Enter" && event.key !== " ") return;
+    // Space selects on release: held, it is the pan modifier, and the scene
+    // swallows the release after a pan.
+    if (event.key !== (event.type === "keyup" ? " " : "Enter")) return;
     event.preventDefault();
     event.stopPropagation();
-    onSelect?.(element.id);
+    onSelect?.(element.id, isAdditive(event));
   }
   return (
     <g
@@ -53,11 +56,12 @@ export function SceneElement({
           ? (event) => {
               event.stopPropagation();
               event.currentTarget.focus();
-              onSelect(element.id);
+              onSelect(element.id, isAdditive(event));
             }
           : undefined
       }
       onKeyDown={onSelect ? selectWithKeyboard : undefined}
+      onKeyUp={onSelect ? selectWithKeyboard : undefined}
     >
       {element.type === "text" ? (
         <text

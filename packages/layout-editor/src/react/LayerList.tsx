@@ -1,11 +1,12 @@
-import { useState, type DragEvent } from "react";
+import { useMemo, useState, type DragEvent } from "react";
 import { layerDropIndex, type LayerDropEdge } from "./layerDrop.ts";
 import type { LayoutElement } from "../core/document.ts";
+import { isAdditive } from "./selection.ts";
 
 interface Props {
   elements: readonly LayoutElement[];
-  selectedId: string | null;
-  onSelect: (id: string) => void;
+  selectedIds: readonly string[];
+  onSelect: (id: string, additive: boolean) => void;
   onReorder: (id: string, index: number) => void;
   title: string;
   emptyLabel: string;
@@ -15,7 +16,7 @@ interface Props {
 /** Paint order is reversed for display only; selection never changes the document. */
 export function LayerList({
   elements,
-  selectedId,
+  selectedIds,
   onSelect,
   onReorder,
   title,
@@ -26,6 +27,7 @@ export function LayerList({
   const [drop, setDrop] = useState<{ id: string; edge: LayerDropEdge } | null>(
     null,
   );
+  const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
   function reset() {
     setDraggedId(null);
     setDrop(null);
@@ -106,11 +108,11 @@ export function LayerList({
                     event.dataTransfer.setData("text/plain", element.id);
                     setDraggedId(element.id);
                     setDrop(null);
-                    onSelect(element.id);
+                    onSelect(element.id, false);
                   }}
-                  aria-pressed={selectedId === element.id}
+                  aria-pressed={selected.has(element.id)}
                   title={label}
-                  onClick={() => onSelect(element.id)}
+                  onClick={(event) => onSelect(element.id, isAdditive(event))}
                 >
                   <span
                     className="le-editor__layer-swatch"

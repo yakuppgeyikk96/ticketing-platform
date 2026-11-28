@@ -36,6 +36,9 @@ export {
   setRectangleColor,
   setRectangleBounds,
   setElementCustomType,
+  setElementsCustomType,
+  deleteElements,
+  moveElements,
   repeatElementAsGrid,
   MAX_GRID_COPIES,
 } from "./core/operations.ts";

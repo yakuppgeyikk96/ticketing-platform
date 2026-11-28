@@ -7,6 +7,9 @@ import { resizeCursor } from "./resizePreview.ts";
 import { getRectangleCorner } from "../core/geometry.ts";
 import { PositionPanel } from "./PositionPanel.tsx";
 import { GridDialog } from "./GridDialog.tsx";
+import { MultiSelectionPanel } from "./PositionPanel.tsx";
+import { Scene, type SceneInteraction } from "./Scene.tsx";
+import { LayerList } from "./LayerList.tsx";
 
 test("localized drawing tools expose selection mode as the initial active tool", () => {
   const html = renderToStaticMarkup(
@@ -453,4 +456,137 @@ test("the inspector offers the grid action only when the host wires it", () => {
     );
   assert.include(panel(fail), ">Izgara olarak çoğalt</button>");
   assert.notInclude(panel(), "Izgara olarak çoğalt");
+});
+
+function twoRectangles(): LayoutDocument {
+  const base = document();
+  const first = base.elements[0];
+  if (first?.type !== "rectangle") throw new Error("Missing fixture rectangle");
+  return {
+    ...base,
+    elements: [
+      { ...first, id: "a1", label: "A1", customType: "seat" },
+      { ...first, id: "a2", label: "A2", x: first.x + 500 },
+      { ...first, id: "a3", label: "A3", x: first.x + 1000 },
+    ],
+  };
+}
+
+const idleInteraction: SceneInteraction = {
+  isActive: () => false,
+  reproject: () => {},
+  clearClick: () => {},
+  consumeClick: () => false,
+  start: () => {},
+  move: () => {},
+  end: () => {},
+  cancel: () => {},
+};
+
+test("every selected element is outlined, with handles only for a single one", () => {
+  const scene = (ids: string[]) =>
+    renderToStaticMarkup(
+      <Scene
+        document={twoRectangles()}
+        label="Plan"
+        selection={{ ids, select: () => {} }}
+        interaction={idleInteraction}
+      />,
+    );
+  const count = (html: string, attribute: string) =>
+    html.split(attribute).length - 1;
+
+  const one = scene(["a2"]);
+  assert.equal(count(one, "data-selection-outline"), 1);
+  assert.equal(count(one, "data-resize-corner"), 4);
+  assert.equal(count(one, "data-rotation-handle"), 1);
+  assert.equal(count(one, 'aria-pressed="true"'), 1);
+
+  const two = scene(["a3", "a1"]);
+  assert.equal(count(two, "data-selection-outline"), 2);
+  assert.equal(count(two, "data-resize-corner"), 0);
+  assert.equal(count(two, "data-rotation-handle"), 0);
+  // Without handles each outline is tinted so the group stays visible.
+  assert.equal(count(two, "data-selection-grouped"), 2);
+  assert.equal(count(one, "data-selection-grouped"), 0);
+  assert.equal(count(two, 'aria-pressed="true"'), 2);
+
+  assert.equal(count(scene([]), "data-selection-outline"), 0);
+});
+
+test("the layer list marks every selected element", () => {
+  const html = renderToStaticMarkup(
+    <LayerList
+      elements={twoRectangles().elements}
+      selectedIds={["a1", "a3"]}
+      onSelect={() => {}}
+      onReorder={() => {}}
+      title="Katmanlar"
+      emptyLabel="Boş"
+      unnamedLabel="Dikdörtgen"
+    />,
+  );
+  assert.match(html, /aria-pressed="true"[^>]*title="A1"/);
+  assert.match(html, /aria-pressed="false"[^>]*title="A2"/);
+  assert.match(html, /aria-pressed="true"[^>]*title="A3"/);
+});
+
+test("the multi-selection panel counts the elements and reports mixed types", () => {
+  const elements = twoRectangles().elements;
+  const fail = () => {
+    throw new Error("Rendering must not edit the document");
+  };
+  const panel = (selected: typeof elements) =>
+    renderToStaticMarkup(
+      <MultiSelectionPanel
+        elements={selected}
+        messages={{
+          title: "Özellikler",
+          hint: "İpucu",
+          invalidNumber: "Geçersiz",
+          multipleSelected: "{count} öğe seçili",
+          customType: "Tür",
+          noCustomType: "Yok",
+          mixedCustomType: "Karışık",
+        }}
+        customTypes={[{ value: "seat", label: "Koltuk" }]}
+        onCustomTypeChange={fail}
+        deleteLabel="Sil"
+        onDelete={fail}
+      />,
+    );
+
+  const mixed = panel(elements);
+  assert.include(mixed, "3 öğe seçili");
+  assert.include(
+    mixed,
+    '<option value=" " disabled="" selected="">Karışık</option>',
+  );
+  assert.include(mixed, ">Sil</button>");
+
+  // Two untagged elements share "none"; there is no mixed entry to pick.
+  const untagged = panel(elements.slice(1));
+  assert.include(untagged, "2 öğe seçili");
+  assert.include(untagged, '<option value="" selected="">Yok</option>');
+  assert.notInclude(untagged, "Karışık");
+});
+
+test("the editable scene has a default cursor and a hidden area-selection box", () => {
+  const html = renderToStaticMarkup(
+    <Scene
+      document={twoRectangles()}
+      label="Plan"
+      selection={{ ids: [], select: () => {}, selectMany: () => {} }}
+      interaction={idleInteraction}
+    />,
+  );
+  // Dragging empty space selects, so the scene no longer shows a grab hand.
+  assert.include(html, "cursor:default");
+  assert.notInclude(html, "cursor:grab");
+  assert.match(html, /display="none"[^>]*data-area-selection/);
+
+  const preview = renderToStaticMarkup(
+    <Scene document={twoRectangles()} label="Plan" />,
+  );
+  assert.notInclude(preview, "data-area-selection");
 });

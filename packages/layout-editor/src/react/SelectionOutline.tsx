@@ -9,11 +9,18 @@ import { resizeCursor } from "./resizePreview.ts";
 export function SelectionOutline({
   element,
   controlScale = 1,
+  grouped = false,
   onResizeStart,
   onRotateStart,
 }: {
   element: LayoutElement;
   controlScale?: number;
+  /**
+   * One of several selected elements. Without handles, an outline on the
+   * element's own border is nearly invisible, so it is drawn a few screen
+   * pixels outside the element, over a white halo that shows on any colour.
+   */
+  grouped?: boolean;
   onRotateStart?: (id: string, event: PointerEvent<SVGGElement>) => void;
   onResizeStart?: (
     id: string,
@@ -22,25 +29,42 @@ export function SelectionOutline({
   ) => void;
 }) {
   const geometry = elementGeometry(element);
+  // Screen pixels converted to document units, so the gap ignores zoom.
+  const pad = grouped ? 3 * controlScale : 0;
+  const frame = {
+    x: geometry.x - pad,
+    y: geometry.y - pad,
+    width: geometry.width + pad * 2,
+    height: geometry.height + pad * 2,
+  };
   return (
     <g
       data-selection-controls
       data-control-scale={controlScale}
       aria-hidden="true"
     >
+      {grouped && (
+        <rect
+          {...frame}
+          transform={rectangleTransform(geometry)}
+          fill="none"
+          stroke="white"
+          strokeWidth={5}
+          vectorEffect="non-scaling-stroke"
+          pointerEvents="none"
+        />
+      )}
       <rect
-        x={geometry.x}
-        y={geometry.y}
-        width={geometry.width}
-        height={geometry.height}
+        {...frame}
         transform={rectangleTransform(geometry)}
         fill="none"
         stroke="var(--le-accent, #4f46e5)"
-        strokeWidth={1.5}
+        strokeWidth={grouped ? 2.5 : 1.5}
         vectorEffect="non-scaling-stroke"
         pointerEvents="none"
         aria-hidden="true"
         data-selection-outline
+        data-selection-grouped={grouped || undefined}
       />
       {onRotateStart && (
         <g

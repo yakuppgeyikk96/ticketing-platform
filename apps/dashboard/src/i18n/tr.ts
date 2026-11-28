@@ -264,7 +264,7 @@ export const tr = {
       exitFullscreen: "Tam ekrandan çık",
       redo: "Yinele",
       modifierHint:
-        "Alt/Option: çizerken, taşırken ve boyutlandırırken hizala.",
+        "Boş alanda sürükle: alan seç. Shift + tık: seçime ekle. Kaydırma: iki parmak, tekerlek ya da boşluk + sürükleme. Yakınlaştırma: Ctrl/Cmd + tekerlek ya da iki parmakla sıkıştırma. Alt/Option: çizerken, taşırken ve boyutlandırırken hizala.",
       grid: "Izgara",
       fitToScreen: "Ekrana sığdır",
       zoom: "Yakınlaştırma",
@@ -288,6 +288,9 @@ export const tr = {
       label: "Etiket",
       customType: "Tür",
       noCustomType: "Yok",
+      mixedCustomType: "Karışık",
+      // Single braces: the editor fills this in, not i18next.
+      multipleSelected: "{count} öğe seçili",
       customTypes: {
         seat: "Koltuk",
         standing: "Ayakta alan",

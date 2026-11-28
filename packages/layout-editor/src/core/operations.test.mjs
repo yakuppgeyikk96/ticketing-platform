@@ -20,6 +20,9 @@ import {
   setRectangleLabel,
   setRectangleColor,
   setElementCustomType,
+  setElementsCustomType,
+  deleteElements,
+  moveElements,
   repeatElementAsGrid,
   MAX_GRID_COPIES,
   createHistory,
@@ -718,6 +721,12 @@ function seat(overrides = {}) {
   };
 }
 
+function untaggedSeat() {
+  // Absent, not `customType: undefined`: saved documents have no such key.
+  const { customType: _customType, ...rest } = seat();
+  return rest;
+}
+
 function grid(overrides = {}) {
   return {
     columns: 3,
@@ -883,4 +892,81 @@ test("invalid grids and colliding IDs add nothing", () => {
     counter(),
   );
   assert.equal(most.elements.length, MAX_GRID_COPIES + 1);
+});
+
+test("several elements are tagged, cleared and deleted as single edits", () => {
+  const start = repeatElementAsGrid(
+    addRectangle(emptyDocument(), untaggedSeat()),
+    "a1",
+    grid({ columns: 4, rows: 1 }),
+    counter(),
+  );
+  assert.deepEqual(
+    start.elements.map((element) => element.id),
+    ["a1", "copy-1", "copy-2", "copy-3"],
+  );
+
+  const tagged = setElementsCustomType(start, ["copy-1", "copy-3"], "seat");
+  assert.deepEqual(
+    tagged.elements.map((element) => element.customType),
+    [undefined, "seat", undefined, "seat"],
+  );
+  assert.equal(tagged.elements[0], start.elements[0]);
+  const history = commitDocument(createHistory(start), tagged);
+  assert.equal(history.past.length, 1);
+  assert.deepEqual(undo(history).present, start);
+
+  const cleared = setElementsCustomType(
+    tagged,
+    ["copy-1", "copy-3"],
+    undefined,
+  );
+  assert.equal(
+    cleared.elements.some((element) => "customType" in element),
+    false,
+  );
+
+  const deleted = deleteElements(tagged, ["copy-3", "a1"]);
+  assert.deepEqual(
+    deleted.elements.map((element) => element.id),
+    ["copy-1", "copy-2"],
+  );
+  assert.equal(tagged.elements.length, 4);
+  assert.deepEqual(deleteElements(start, []), start);
+});
+
+test("bulk edits naming a missing element change nothing", () => {
+  const start = addRectangle(emptyDocument(), seat());
+  assert.throws(() => setElementsCustomType(start, ["a1", "gone"], "seat"));
+  assert.throws(() => deleteElements(start, ["a1", "gone"]));
+  assert.throws(() => setElementsCustomType(start, ["a1"], " "));
+  assert.equal(start.elements.length, 1);
+  assert.equal(start.elements[0].customType, "seat");
+});
+
+test("several elements move by the same distance as one edit", () => {
+  const start = repeatElementAsGrid(
+    addRectangle(emptyDocument(), seat()),
+    "a1",
+    grid({ columns: 3, rows: 1 }),
+    counter(),
+  );
+  const moved = moveElements(start, ["a1", "copy-2"], { x: -15, y: 7.5 });
+  assert.deepEqual(
+    moved.elements.map(({ x, y }) => [x, y]),
+    [
+      [85, 207.5],
+      [130, 200],
+      [145, 207.5],
+    ],
+  );
+  assert.equal(moved.elements[1], start.elements[1]);
+  const history = commitDocument(createHistory(start), moved);
+  assert.equal(history.past.length, 1);
+  assert.deepEqual(undo(history).present, start);
+
+  assert.throws(() => moveElements(start, ["a1", "gone"], { x: 1, y: 1 }));
+  assert.throws(() => moveElements(start, ["a1"], { x: NaN, y: 0 }));
+  assert.throws(() => moveElements(start, ["a1"], { x: 0, y: Infinity }));
+  assert.equal(start.elements[0].x, 100);
 });

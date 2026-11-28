@@ -95,7 +95,7 @@ through the editor ref.
 
 The demo fills the remaining viewport height. The interactive scene uses the full
 container, initially at one drawing unit per CSS pixel; it does not letterbox the viewport to
-the document's aspect ratio. Drag empty space to pan to off-screen content. The
+the document's aspect ratio. Scroll, or drag with the middle button or with Space held, to pan to off-screen content. The
 dashed 1200 × 800 boundary marks the document, not the available workspace. Pan is
 temporary view state, not an undoable edit; Escape cancels an active pan.
 The read-only `LayoutPreview` still fits the complete document to its container.
@@ -163,7 +163,8 @@ Escape, pointer cancellation or lost capture restores the original angle. The
 handle follows resizing and rotation, and edge panning remains available during
 the gesture. The inspector rotation field remains the keyboard alternative.
 
-Wheel or trackpad scrolling over the scene zooms around the pointer. Wheel zoom
+Ctrl/Cmd + wheel, or a trackpad pinch, zooms around the pointer; scrolling
+without a modifier pans (Shift + wheel pans sideways). Wheel zoom
 normally ranges from 1% to 800%; fitting unusually large plans may go below 1%.
 The footer shows the current percentage and a localized Fit to screen button
 (`fitToScreenLabel`, `zoomLabel`). The editor ref also exposes `fitToScreen()`.
@@ -217,6 +218,39 @@ receives focus. Duplication is a single undoable edit; redo restores the same ID
 The ref exposes `duplicateSelected()`. The React-free `duplicateRectangle` core
 operation accepts the source ID, a caller-supplied new ID and an optional offset.
 
+Shift-, Ctrl- or Cmd-click adds an element to the selection or removes it, in
+the scene and in the Layers list; a plain click selects only that element and
+Shift-clicking empty space keeps the selection. Every selected element is
+outlined. Resize and rotation handles, the property fields, Duplicate and Repeat
+as grid need exactly one selected element. With several selected, the inspector
+shows their count (`positionMessages.multipleSelected`, `{count}` replaced), one
+custom type field that applies to all of them (`mixedCustomType` names the state
+where they differ) and a delete button; Delete and Backspace remove all of them.
+Each bulk action is one undoable edit. `onSelectionChange` receives the list of
+selected IDs in the order they were chosen, empty for none. The core exposes
+`setElementsCustomType`, `deleteElements` and `moveElements`.
+
+Dragging empty space draws a selection box; on release every element the box
+touches is selected, replacing the selection or, with Shift/Ctrl/Cmd held when
+the drag starts, adding to it. A press that moves less than three pixels is a
+plain click and clears the selection. Rotated elements are matched by the
+axis-aligned bounds of their corners. The viewport pans at its edges during the
+drag and Escape cancels it. Selection changes once, on release.
+
+Pressing one of several selected elements and dragging moves all of them by the
+same distance as one undoable edit and keeps the selection; Alt/Option snapping
+uses the pressed element as the reference. Pressing an element outside the
+selection selects and moves it alone. Clicking a selected element without
+dragging selects only that one. A new grid is selected as a whole, source
+included.
+
+Because a plain drag now selects, panning uses other gestures: two-finger
+scroll or the wheel, the middle mouse button, or Space + drag (Space is tracked
+while focus is in the scene or nowhere, so it still types in fields). A focused
+element is selected with Enter, or with Space on release when Space was not
+used to pan. Safari reports trackpad pinches as gesture events, not wheel
+events, so there Cmd + scroll zooms and pinch does not.
+
 The inspector's Repeat as grid button (`positionMessages.repeatGrid`) opens a
 modal for the selected element: columns, rows, the gap between cells, one of
 four directions and which axis advances label letters. The source stays in
@@ -240,7 +274,7 @@ Hold Alt/Option while drawing, moving a shape or resizing for temporary 10-unit
 grid snapping, independent of grid visibility. Moving first aligns nearby edges/centers, falling back to snapping the rectangle's
 unrotated x/y anchor on unmatched axes, including negative positions; a click without dragging
 leaves an off-grid shape unchanged. Releasing Alt restores free movement from
-the original pointer offset. Panning empty space remains free viewport movement.
+the original pointer offset. Panning remains free viewport movement.
 Numeric fields and rotation are unchanged.
 Drawing snaps both original endpoints; releasing Alt restores the free preview
 without losing the original coordinates. Cardinal-angle rectangles snap the

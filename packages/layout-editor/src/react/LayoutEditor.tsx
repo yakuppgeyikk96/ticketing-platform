@@ -12,6 +12,7 @@ import { createDefaultRectangle } from "./newRectangle.ts";
 import { useLayoutHistory, type HistoryState } from "./useLayoutHistory.ts";
 import { useRectangleDrag } from "./useRectangleDrag.ts";
 import {
+  MultiSelectionPanel,
   PositionPanel,
   type CustomTypeOption,
   type PositionPanelMessages,
@@ -29,6 +30,7 @@ import type { LayerAction } from "../core/operations.ts";
 import type { ElementGrid } from "../core/operations.ts";
 import type { DrawnRectangle } from "./useRectangleDraw.ts";
 import { GridDialog, type GridDialogMessages } from "./GridDialog.tsx";
+import { nextSelection, sameSelection } from "./selection.ts";
 
 export interface LayoutEditorHandle {
   reorderRectangle: (id: string, action: LayerAction) => void;
@@ -57,7 +59,8 @@ export interface LayoutEditorProps {
   /** Initialization only; remount with a new key to open another document. */
   initialDocument: LayoutDocument;
   label: string;
-  onSelectionChange?: (id: string | null) => void;
+  /** Every selected element, in the order they were chosen; empty for none. */
+  onSelectionChange?: (ids: string[]) => void;
   onDocumentChange?: (document: LayoutDocument) => void;
   onHistoryChange?: (state: HistoryState) => void;
   /** Supply localized messages to show the built-in position panel. */
@@ -121,37 +124,53 @@ export function LayoutEditor({
   const fullscreen = useEditorFullscreen(root);
   const [showGrid, setShowGrid] = useState(false);
   const [zoom, setZoom] = useState(1);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
+  // Editing one element's geometry needs exactly one selected.
+  const selectedId = selectedIds.length === 1 ? (selectedIds[0] ?? null) : null;
   const [tool, setTool] = useState<"select" | "rectangle">("select");
   const [gridOpen, setGridOpen] = useState(false);
   const cursor = useRef<CursorPositionHandle>(null);
   const scene = useRef<SceneHandle>(null);
-  function select(id: string | null) {
-    if (selectedId === id) return;
-    setSelectedId(id);
-    onSelectionChange?.(id);
+  function setSelection(next: readonly string[]) {
+    if (sameSelection(selectedIds, next)) return;
+    setSelectedIds(next);
+    onSelectionChange?.([...next]);
+  }
+  function select(id: string | null, additive = false) {
+    setSelection(nextSelection(selectedIds, id, additive));
   }
   const history = useLayoutHistory(
     initialDocument,
     (document) => {
-      if (
-        selectedId &&
-        !document.elements.some((element) => element.id === selectedId)
-      )
-        select(null);
+      // Deleting or undoing may remove selected elements.
+      if (selectedIds.length > 0) {
+        const present = new Set(document.elements.map((element) => element.id));
+        setSelection(selectedIds.filter((id) => present.has(id)));
+      }
       onDocumentChange?.(document);
     },
     onHistoryChange,
   );
-  const drag = useRectangleDrag(history.document, select, history.move);
+  const drag = useRectangleDrag(
+    history.document,
+    selectedIds,
+    select,
+    history.move,
+    history.moveMany,
+  );
+  function selectMany(ids: string[], additive: boolean) {
+    if (!additive) return setSelection(ids);
+    const current = new Set(selectedIds);
+    setSelection([...selectedIds, ...ids.filter((id) => !current.has(id))]);
+  }
   function cancelInteractions() {
     drag.cancel();
     scene.current?.cancelGesture();
   }
-  function selectLayer(id: string) {
+  function selectLayer(id: string, additive: boolean) {
     cancelInteractions();
     setTool("select");
-    select(id);
+    select(id, additive);
   }
   function fitToScreen() {
     cancelInteractions();
@@ -214,13 +233,24 @@ export function LayoutEditor({
   }
   function repeatSelectedAsGrid(grid: ElementGrid) {
     if (!selectedId) return;
-    history.repeatGrid(selectedId, grid, () => crypto.randomUUID());
+    const copies: string[] = [];
+    history.repeatGrid(selectedId, grid, () => {
+      const id = crypto.randomUUID();
+      copies.push(id);
+      return id;
+    });
+    // Select the whole grid so it can be moved or tagged straight away.
+    setSelection([selectedId, ...copies]);
     closeGrid();
   }
-  function deleteSelected() {
-    if (!selectedId) return;
+  function setSelectedCustomType(customType: string | undefined) {
     cancelInteractions();
-    history.remove(selectedId);
+    history.setCustomTypes(selectedIds, customType);
+  }
+  function deleteSelected() {
+    if (selectedIds.length === 0) return;
+    cancelInteractions();
+    history.remove(selectedIds);
     // Keep keyboard navigation usable after the focused SVG element disappears.
     scene.current?.focus();
   }
@@ -304,7 +334,7 @@ export function LayoutEditor({
       !event.metaKey &&
       !event.altKey
     ) {
-      if (selectedId) {
+      if (selectedIds.length > 0) {
         event.preventDefault();
         deleteSelected();
       }
@@ -327,6 +357,13 @@ export function LayoutEditor({
   const selected = history.document.elements.find(
     (element) => element.id === selectedId,
   );
+  const selectedSet = new Set(selectedIds);
+  const selectedElements =
+    selectedIds.length > 1
+      ? history.document.elements.filter((element) =>
+          selectedSet.has(element.id),
+        )
+      : [];
   return (
     <div
       ref={root}
@@ -381,7 +418,11 @@ export function LayoutEditor({
         <button type="button" onClick={() => add("text")}>
           {addTextLabel}
         </button>
-        <button type="button" disabled={!selected} onClick={deleteSelected}>
+        <button
+          type="button"
+          disabled={selectedIds.length === 0}
+          onClick={deleteSelected}
+        >
           <EditorIcon name="delete" />
           {deleteLabel}
         </button>
@@ -429,7 +470,7 @@ export function LayoutEditor({
             ref={scene}
             document={history.document}
             label={label}
-            selection={{ id: selectedId, select }}
+            selection={{ ids: selectedIds, select, selectMany }}
             interaction={drag.interaction}
             onPointerPosition={(point) => cursor.current?.update(point)}
           />
@@ -441,14 +482,23 @@ export function LayoutEditor({
           >
             <LayerList
               elements={history.document.elements}
-              selectedId={selectedId}
+              selectedIds={selectedIds}
               onSelect={selectLayer}
               onReorder={reorderLayer}
               title={positionMessages.layerList ?? "Layers"}
               emptyLabel={positionMessages.emptyLayers ?? "No elements yet."}
               unnamedLabel={positionMessages.unnamedElement ?? "Rectangle"}
             />
-            {selected ? (
+            {selectedElements.length > 1 ? (
+              <MultiSelectionPanel
+                elements={selectedElements}
+                messages={positionMessages}
+                customTypes={customTypes}
+                onCustomTypeChange={setSelectedCustomType}
+                deleteLabel={deleteLabel}
+                onDelete={deleteSelected}
+              />
+            ) : selected ? (
               <PositionPanel
                 element={selected}
                 messages={positionMessages}
