@@ -252,6 +252,8 @@ export const tr = {
       saving: "Kaydediliyor…",
       unsaved: "Kaydedilmemiş değişiklikler",
       saved: "Kaydedildi",
+      saveInvalid:
+        "Çizimde tanınmayan bir tür var, kaydedilemez. Türü listeden seçin ya da kaldırın.",
       leaveTitle: "Kaydetmeden ayrılmak istiyor musunuz?",
       leaveMessage:
         "Bu sayfadan ayrılırsanız kaydedilmemiş çizim değişiklikleri kaybolur.",

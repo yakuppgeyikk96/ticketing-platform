@@ -258,6 +258,8 @@ export const en: Messages<typeof tr> = {
       saving: "Saving…",
       unsaved: "Unsaved changes",
       saved: "Saved",
+      saveInvalid:
+        "The drawing has an unrecognized type and cannot be saved. Pick a type from the list or clear it.",
       leaveTitle: "Leave without saving?",
       leaveMessage:
         "Leaving this page will discard your unsaved drawing changes.",

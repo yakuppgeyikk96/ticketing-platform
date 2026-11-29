@@ -313,6 +313,12 @@ const layoutRevisionSchema = z.int().nonnegative().max(2_147_483_647);
 
 const layoutColorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
 
+export const layoutVersionCustomTypeSchema = z.enum(["seat", "area"]);
+export type LayoutVersionCustomType = z.infer<
+  typeof layoutVersionCustomTypeSchema
+>;
+export const layoutVersionCustomTypes = layoutVersionCustomTypeSchema.options;
+
 const rectangleStyleSchema = z.strictObject({
   fill: layoutColorSchema,
   stroke: layoutColorSchema,
@@ -323,7 +329,7 @@ const rectangleStyleSchema = z.strictObject({
 const rectangleElementSchema = z.strictObject({
   id: z.string().regex(/\S/),
   type: z.literal("rectangle"),
-  customType: z.string().regex(/\S/).optional(),
+  customType: layoutVersionCustomTypeSchema.optional(),
   x: z.number(),
   y: z.number(),
   width: z.number().positive(),
@@ -336,7 +342,7 @@ const rectangleElementSchema = z.strictObject({
 const textElementSchema = z.strictObject({
   id: z.string().regex(/\S/),
   type: z.literal("text"),
-  customType: z.string().regex(/\S/).optional(),
+  customType: layoutVersionCustomTypeSchema.optional(),
   x: z.number(),
   y: z.number(),
   text: z.string(),

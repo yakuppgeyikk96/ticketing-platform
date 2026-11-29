@@ -394,6 +394,14 @@ test("invalid drawings and revisions return validation errors without saving", a
       "document/elements/0/color",
     ],
     [
+      "custom type outside the platform's list",
+      {
+        document: withElements([{ ...stage, customType: "vip" }]),
+        expectedRevision: 0,
+      },
+      "document/elements/0/customType",
+    ],
+    [
       "empty custom type",
       {
         document: withElements([{ ...stage, customType: "" }]),

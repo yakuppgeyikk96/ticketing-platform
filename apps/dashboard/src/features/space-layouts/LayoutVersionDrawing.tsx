@@ -1,7 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import type {
-  SaveSpaceLayoutDocumentInput,
-  SpaceLayoutVersion,
+import {
+  layoutDocumentSchema,
+  layoutVersionCustomTypes,
+  type SaveSpaceLayoutDocumentInput,
+  type SpaceLayoutVersion,
 } from "@ticketing/contracts";
 import {
   parseDocument,
@@ -20,12 +22,6 @@ import { Button } from "../../components/Button.tsx";
 import { describeError } from "../../api/errors.ts";
 import { saveBlock } from "./saveState.ts";
 import styles from "./LayoutVersionDrawing.module.css";
-
-// Tags an organizer can put on drawn elements. The editor only stores them;
-// what they mean is decided here, in the host. They name how a place is sold,
-// not what it looks like: a seat is sold once; an area (standing room or
-// unreserved seating) is sold up to its capacity.
-const customTypeValues = ["seat", "area"] as const;
 
 function UnsavedDrawingGuard() {
   const { t } = useTranslation();
@@ -105,6 +101,7 @@ export function LayoutVersionDrawing({
   const [confirmingReload, setConfirmingReload] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [reloadError, setReloadError] = useState<unknown>(null);
+  const [invalidDocument, setInvalidDocument] = useState<boolean>(false);
 
   async function reload() {
     setReloading(true);
@@ -150,11 +147,20 @@ export function LayoutVersionDrawing({
 
   async function save() {
     if (!dirty || saving || block) return;
+
+    const parsed = layoutDocumentSchema.safeParse(current);
+
+    if (!parsed.success) {
+      setInvalidDocument(true);
+      return;
+    }
+
+    setInvalidDocument(false);
     setSaving(true);
     setError(null);
     try {
       const revision = await onSave({
-        document: current,
+        document: parsed.data,
         expectedRevision: baseline.revision,
       });
       setBaseline({ json: currentJson, revision });
@@ -163,6 +169,11 @@ export function LayoutVersionDrawing({
     } finally {
       setSaving(false);
     }
+  }
+
+  function onDocumentChange(document: LayoutDocument) {
+    setInvalidDocument(false);
+    setCurrent(document);
   }
 
   const editable = canEdit && version.status === "draft";
@@ -220,6 +231,8 @@ export function LayoutVersionDrawing({
                 {t("layouts.editor.reload")}
               </Button>
             </>
+          ) : invalidDocument ? (
+            <span role="alert">{t("layouts.editor.saveInvalid")}</span>
           ) : error ? (
             <span role="alert">{describeError(error, t)}</span>
           ) : (
@@ -279,7 +292,7 @@ export function LayoutVersionDrawing({
               submit: t("layouts.editor.size.submit"),
               cancel: t("common.cancel"),
             }}
-            onDocumentChange={setCurrent}
+            onDocumentChange={onDocumentChange}
             label={label}
             undoLabel={t("layouts.editor.undo")}
             redoLabel={t("layouts.editor.redo")}
@@ -296,7 +309,7 @@ export function LayoutVersionDrawing({
             deleteLabel={t("layouts.editor.delete")}
             selectToolLabel={t("layouts.editor.select")}
             drawRectangleLabel={t("layouts.editor.drawRectangle")}
-            customTypes={customTypeValues.map((value) => ({
+            customTypes={layoutVersionCustomTypes.map((value) => ({
               value,
               label: t(`layouts.editor.customTypes.${value}`),
             }))}
