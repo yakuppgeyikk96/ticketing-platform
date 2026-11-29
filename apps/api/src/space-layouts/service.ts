@@ -18,7 +18,7 @@ import {
 } from "@ticketing/db";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getSpace } from "../spaces/service.ts";
-import { NotFoundError, BadRequestError, ConflictError } from "../errors.ts";
+import { NotFoundError, ConflictError } from "../errors.ts";
 
 const layoutColumns = {
   id: spaceLayouts.id,
@@ -105,20 +105,14 @@ export async function saveSpaceLayoutDocument(
 
   const { document, expectedRevision } = input;
 
-  if (
-    document.width !== current.version.width ||
-    document.height !== current.version.height
-  ) {
-    throw new BadRequestError(
-      "layout-document-dimensions-mismatch",
-      "Document dimensions must match the layout version",
-    );
-  }
-
   const [saved] = await db
     .update(spaceLayoutVersions)
     .set({
       document,
+      // The drawing owns its size; the row's copy follows it in the same
+      // statement, so the two can never disagree.
+      width: document.width,
+      height: document.height,
       revision: sql`${spaceLayoutVersions.revision} + 1`,
       updatedAt: sql`now()`,
     })

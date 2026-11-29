@@ -31,8 +31,6 @@ const problemMessageKeys: Record<string, string> = {
   "/problems/layout-version-not-found": "errors.problems.layoutVersionNotFound",
   "/problems/layout-version-changed": "errors.problems.layoutVersionChanged",
   "/problems/layout-version-not-draft": "errors.problems.layoutVersionNotDraft",
-  "/problems/layout-document-dimensions-mismatch":
-    "errors.problems.layoutDocumentDimensionsMismatch",
   // Fastify's own 413; the slug is derived from FST_ERR_CTP_BODY_TOO_LARGE.
   "/problems/ctp-body-too-large": "errors.problems.bodyTooLarge",
 };

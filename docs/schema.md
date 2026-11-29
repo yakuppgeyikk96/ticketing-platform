@@ -250,7 +250,7 @@ Parent link: `(organization_id, layout_id) → space_layouts(organization_id, id
 
 **Three numbers that are not each other.** `version` identifies a plan (version 2 of the theatre layout). `revision` counts saves of one version and exists only so a stale save can be refused: the save is a single `UPDATE … WHERE revision = $expected AND status = 'draft'`, and zero rows updated means 409. `formatVersion` inside `document` belongs to the editor and says how to read the JSON.
 
-**`width` and `height` are stored twice**, on the row and inside `document`. The API refuses a save whose document size differs from the row.
+**`width` and `height` are stored twice**, on the row and inside `document`. The drawing owns its size: a save writes the document's `width` and `height` to the row in the same `UPDATE`, so the two cannot disagree. Resizing is therefore just a save, and only a draft can be saved.
 
 **What is missing.** Nothing can move a version out of `draft` yet: there is no publish endpoint, so `published` and `archived` exist only in the CHECK. An occurrence does not reference a layout version, and there are no seat or section tables.
 

@@ -45,8 +45,6 @@ export const tr = {
       layoutVersionChanged:
         "Bu sürüm sen açtıktan sonra başka biri tarafından değiştirildi",
       layoutVersionNotDraft: "Yalnızca taslak sürümler düzenlenebilir",
-      layoutDocumentDimensionsMismatch:
-        "Çizimin boyutu sürümün boyutuyla aynı olmalı",
       bodyTooLarge: "Gönderilen veri çok büyük",
     },
   },

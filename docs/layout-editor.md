@@ -176,9 +176,11 @@ revision atomically. Conflicting saves return a conflict instead of overwriting.
 Published and archived versions remain read-only. A save response for an older
 snapshot must not mark newer local changes as saved.
 
-The version's existing width/height initialize the first document. If dimensions
-also live in persisted JSON, validate equality and update both atomically; do not
-allow conflicting values. The document is stored in
+The version's existing width/height initialize the first document. Dimensions
+live both in the persisted JSON and on the version row. The document is the
+source: every save writes its width and height to the row in the same statement,
+so the two cannot hold conflicting values. Changing the drawing's size is a
+normal edit followed by a save. The document is stored in
 `space_layout_versions.document` (jsonb) next to an integer `revision`. The
 dashboard saves it with
 `PUT …/layouts/:layoutId/versions/:versionId/document` and a body of

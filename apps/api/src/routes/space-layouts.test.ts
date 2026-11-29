@@ -291,23 +291,31 @@ test("published and archived versions reject saves", async () => {
   await assertUntouched(version.id);
 });
 
-test("a drawing whose size differs from its version is rejected", async () => {
+test("saving a drawing with a new size resizes its version", async () => {
   const { layout, version } = await createDraft();
-  for (const [width, height] of [
-    [version.width + 1, version.height],
-    [version.width, version.height - 1],
-  ] as const) {
-    const res = await save(owner, layout.id, version.id, {
-      document: stageDrawing(width, height),
-      expectedRevision: 0,
-    });
-    assert.equal(res.statusCode, 400);
-    assert.equal(
-      problemSchema.parse(res.json()).type,
-      "/problems/layout-document-dimensions-mismatch",
-    );
-  }
-  await assertUntouched(version.id);
+  const document = stageDrawing(version.width + 400, version.height - 100);
+
+  const res = await save(owner, layout.id, version.id, {
+    document,
+    expectedRevision: 0,
+  });
+  assert.equal(res.statusCode, 200);
+  const saved = spaceLayoutVersionResponseSchema.parse(res.json()).version;
+  assert.equal(saved.width, version.width + 400);
+  assert.equal(saved.height, version.height - 100);
+  assert.deepEqual(saved.document, document);
+
+  // A stale save must not resize the version either.
+  const stale = await save(admin, layout.id, version.id, {
+    document: stageDrawing(10, 10),
+    expectedRevision: 0,
+  });
+  assert.equal(stale.statusCode, 409);
+  const current = await detail(owner, layout.id, version.id);
+  assert.deepEqual(
+    spaceLayoutVersionResponseSchema.parse(current.json()).version,
+    saved,
+  );
 });
 
 test("invalid drawings and revisions return validation errors without saving", async () => {
@@ -321,6 +329,16 @@ test("invalid drawings and revisions return validation errors without saving", a
       "unsupported format version",
       { document: { ...valid, formatVersion: 2 }, expectedRevision: 0 },
       "document/formatVersion",
+    ],
+    [
+      "zero width",
+      { document: { ...valid, width: 0 }, expectedRevision: 0 },
+      "document/width",
+    ],
+    [
+      "width beyond the integer column",
+      { document: { ...valid, width: 2_147_483_648 }, expectedRevision: 0 },
+      "document/width",
     ],
     [
       "unknown document key",
