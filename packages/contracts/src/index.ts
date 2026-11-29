@@ -313,6 +313,9 @@ const layoutRevisionSchema = z.int().nonnegative().max(2_147_483_647);
 
 const layoutColorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
 
+// How a drawn place is sold, not what it looks like: a seat is sold once; an
+// area (standing room or unreserved seating) is sold up to its capacity.
+// Elements without a custom type are decoration and are never sold.
 export const layoutVersionCustomTypeSchema = z.enum(["seat", "area"]);
 export type LayoutVersionCustomType = z.infer<
   typeof layoutVersionCustomTypeSchema
@@ -373,6 +376,44 @@ export const layoutDocumentSchema = z.strictObject({
       });
     }),
 });
+
+export type LayoutDocument = z.infer<typeof layoutDocumentSchema>;
+
+// Codes, not sentences: the client words them in the user's language.
+export type LayoutPublishIssue =
+  | { code: "no-sellable-elements" }
+  | { code: "empty-label"; elementId: string }
+  | { code: "duplicate-label"; elementId: string; label: string };
+
+/**
+ * Why a drawing cannot be published yet; an empty list means it can. A label
+ * is the only name a buyer or door staff see for a place, so every sellable
+ * element needs one, and no two may share it, whatever their type.
+ */
+export function layoutPublishIssues(
+  document: LayoutDocument,
+): LayoutPublishIssue[] {
+  const sellable = document.elements
+    .filter((element) => element.customType !== undefined)
+    .map((element) => ({
+      id: element.id,
+      // Surrounding spaces are invisible on a ticket: " A1" is "A1".
+      label: (element.type === "text" ? element.text : element.label).trim(),
+    }));
+  if (sellable.length === 0) return [{ code: "no-sellable-elements" }];
+
+  const uses = new Map<string, number>();
+  for (const { label } of sellable) uses.set(label, (uses.get(label) ?? 0) + 1);
+
+  const issues: LayoutPublishIssue[] = [];
+  for (const { id, label } of sellable) {
+    if (label === "") issues.push({ code: "empty-label", elementId: id });
+    // Every element of a clashing group is reported, not only the later ones.
+    else if ((uses.get(label) ?? 0) > 1)
+      issues.push({ code: "duplicate-label", elementId: id, label });
+  }
+  return issues;
+}
 
 export const saveSpaceLayoutDocumentBodySchema = z.strictObject({
   document: layoutDocumentSchema,
