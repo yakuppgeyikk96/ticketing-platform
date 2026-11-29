@@ -60,7 +60,7 @@ test("the shared custom type is the common value, none, or mixed", () => {
     value: undefined,
   });
   assert.deepEqual(sharedCustomType([text("seat"), text()]), { mixed: true });
-  assert.deepEqual(sharedCustomType([text("seat"), text("standing")]), {
+  assert.deepEqual(sharedCustomType([text("seat"), text("area")]), {
     mixed: true,
   });
 });

@@ -307,7 +307,7 @@ export const en: Messages<typeof tr> = {
       multipleSelected: "{count} elements selected",
       customTypes: {
         seat: "Seat",
-        standing: "Standing area",
+        area: "Unreserved area",
       },
       fill: "Fill",
       stroke: "Stroke",

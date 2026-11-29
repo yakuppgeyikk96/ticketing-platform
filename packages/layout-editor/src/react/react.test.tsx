@@ -140,18 +140,18 @@ function customTypePanel(
 test("the custom type field lists host options and marks the element's current one", () => {
   const types = [
     { value: "seat", label: "Koltuk" },
-    { value: "standing", label: "Ayakta alan" },
+    { value: "area", label: "Numarasız alan" },
   ];
   const untagged = customTypePanel(undefined, types);
   assert.include(untagged, ">Tür</label>");
   assert.include(untagged, '<option value="" selected="">Yok</option>');
   assert.include(untagged, '<option value="seat">Koltuk</option>');
-  assert.include(untagged, '<option value="standing">Ayakta alan</option>');
+  assert.include(untagged, '<option value="area">Numarasız alan</option>');
 
-  const tagged = customTypePanel("standing", types);
+  const tagged = customTypePanel("area", types);
   assert.include(
     tagged,
-    '<option value="standing" selected="">Ayakta alan</option>',
+    '<option value="area" selected="">Numarasız alan</option>',
   );
   assert.include(tagged, '<option value="">Yok</option>');
 });

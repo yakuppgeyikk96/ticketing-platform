@@ -301,7 +301,7 @@ export const tr = {
       multipleSelected: "{count} öğe seçili",
       customTypes: {
         seat: "Koltuk",
-        standing: "Ayakta alan",
+        area: "Numarasız alan",
       },
       fill: "Dolgu",
       stroke: "Kenarlık",

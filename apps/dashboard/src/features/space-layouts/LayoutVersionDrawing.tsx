@@ -22,8 +22,10 @@ import { saveBlock } from "./saveState.ts";
 import styles from "./LayoutVersionDrawing.module.css";
 
 // Tags an organizer can put on drawn elements. The editor only stores them;
-// what a seat or a standing area means is decided here, in the host.
-const customTypeValues = ["seat", "standing"] as const;
+// what they mean is decided here, in the host. They name how a place is sold,
+// not what it looks like: a seat is sold once; an area (standing room or
+// unreserved seating) is sold up to its capacity.
+const customTypeValues = ["seat", "area"] as const;
 
 function UnsavedDrawingGuard() {
   const { t } = useTranslation();

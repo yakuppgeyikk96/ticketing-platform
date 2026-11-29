@@ -438,7 +438,7 @@ test("a drawing keeps its elements' custom types through save and read", async (
   const document = {
     ...drawing,
     elements: [
-      { ...stage, customType: "standing" },
+      { ...stage, customType: "area" },
       { ...entry, customType: "seat" },
     ],
   };

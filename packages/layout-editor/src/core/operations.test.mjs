@@ -679,8 +679,8 @@ test("a custom type can be set, changed and cleared on any element as one edit",
   assert.equal(seat.elements[1], start.elements[1]);
   assert.equal("customType" in start.elements[0], false);
 
-  const tagged = setElementCustomType(seat, "entry", "standing");
-  assert.equal(tagged.elements[1].customType, "standing");
+  const tagged = setElementCustomType(seat, "entry", "area");
+  assert.equal(tagged.elements[1].customType, "area");
 
   // Clearing removes the key instead of storing an empty value.
   const cleared = setElementCustomType(tagged, "stage", undefined);
