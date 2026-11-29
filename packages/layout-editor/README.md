@@ -251,6 +251,14 @@ element is selected with Enter, or with Space on release when Space was not
 used to pan. Safari reports trackpad pinches as gesture events, not wheel
 events, so there Cmd + scroll zooms and pinch does not.
 
+The drawing's size in the status bar is a button. It opens a modal with width
+and height in whole drawing units and commits the change as one undoable edit.
+Elements keep their coordinates: shrinking can leave some outside the boundary,
+and none are deleted. The view fits the new boundary afterwards. `sizeMessages`
+localizes the dialog. The editor ref exposes `replaceDocument(document)`, which
+swaps in a whole validated document as one undoable edit, clears the selection
+and fits the view; hosts use it for imports. The core exposes `resizeDocument`.
+
 The inspector's Repeat as grid button (`positionMessages.repeatGrid`) opens a
 modal for the selected element: columns, rows, the gap between cells, one of
 four directions and which axis advances label letters. The source stays in

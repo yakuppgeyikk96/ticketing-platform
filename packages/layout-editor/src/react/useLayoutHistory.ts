@@ -30,6 +30,7 @@ import {
   setElementsCustomType,
   deleteElements,
   moveElements,
+  resizeDocument,
   repeatElementAsGrid,
   type ElementGrid,
 } from "../core/operations.ts";
@@ -156,6 +157,16 @@ export function useLayoutHistory(
         commitDocument(
           current.current,
           resizeRectangle(current.current.present, id, size),
+        ),
+      ),
+    /** Any valid document; commitDocument validates and detaches it. */
+    replace: (document: LayoutDocument) =>
+      publish(commitDocument(current.current, document)),
+    resizeDocument: (size: { width: number; height: number }) =>
+      publish(
+        commitDocument(
+          current.current,
+          resizeDocument(current.current.present, size),
         ),
       ),
     moveMany: (ids: readonly string[], delta: { x: number; y: number }) =>

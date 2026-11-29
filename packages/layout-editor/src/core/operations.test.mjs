@@ -23,6 +23,7 @@ import {
   setElementsCustomType,
   deleteElements,
   moveElements,
+  resizeDocument,
   repeatElementAsGrid,
   MAX_GRID_COPIES,
   createHistory,
@@ -969,4 +970,27 @@ test("several elements move by the same distance as one edit", () => {
   assert.throws(() => moveElements(start, ["a1"], { x: NaN, y: 0 }));
   assert.throws(() => moveElements(start, ["a1"], { x: 0, y: Infinity }));
   assert.equal(start.elements[0].x, 100);
+});
+
+test("resizing the drawing keeps every element where it was, as one edit", () => {
+  const start = addRectangle(emptyDocument(), seat({ x: 900, y: 700 }));
+  const smaller = resizeDocument(start, { width: 400, height: 300 });
+  assert.deepEqual([smaller.width, smaller.height], [400, 300]);
+  // The seat is now outside the boundary, untouched.
+  assert.equal(smaller.elements[0], start.elements[0]);
+  assert.deepEqual([start.width, start.height], [1200, 800]);
+
+  const history = commitDocument(createHistory(start), smaller);
+  assert.equal(history.past.length, 1);
+  assert.deepEqual(undo(history).present, start);
+
+  for (const size of [
+    { width: 0, height: 300 },
+    { width: 400, height: -1 },
+    { width: 400.5, height: 300 },
+    { width: NaN, height: 300 },
+    { width: 400, height: Infinity },
+  ]) {
+    assert.throws(() => resizeDocument(start, size), JSON.stringify(size));
+  }
 });

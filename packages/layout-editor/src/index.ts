@@ -39,6 +39,7 @@ export {
   setElementsCustomType,
   deleteElements,
   moveElements,
+  resizeDocument,
   repeatElementAsGrid,
   MAX_GRID_COPIES,
 } from "./core/operations.ts";

@@ -250,6 +250,21 @@ export function setElementCustomType(
   });
 }
 
+/**
+ * Changes the size of the drawing area. Elements keep their coordinates, so
+ * shrinking can leave some outside the boundary; nothing is deleted.
+ */
+export function resizeDocument(
+  document: LayoutDocument,
+  size: { width: number; height: number },
+): LayoutDocument {
+  return checkedDocument({
+    ...document,
+    width: size.width,
+    height: size.height,
+  });
+}
+
 /** Shifts several elements by the same distance as one edit. */
 export function moveElements(
   document: LayoutDocument,

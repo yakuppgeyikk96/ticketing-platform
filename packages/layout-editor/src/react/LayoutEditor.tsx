@@ -31,6 +31,7 @@ import type { ElementGrid } from "../core/operations.ts";
 import type { DrawnRectangle } from "./useRectangleDraw.ts";
 import { GridDialog, type GridDialogMessages } from "./GridDialog.tsx";
 import { nextSelection, sameSelection } from "./selection.ts";
+import { SizeDialog, type SizeDialogMessages } from "./SizeDialog.tsx";
 
 export interface LayoutEditorHandle {
   reorderRectangle: (id: string, action: LayerAction) => void;
@@ -53,6 +54,8 @@ export interface LayoutEditorHandle {
     id: string,
     size: { width: number; height: number },
   ) => void;
+  /** Replaces the whole drawing as one undoable edit, e.g. after an import. */
+  replaceDocument: (document: LayoutDocument) => void;
 }
 
 export interface LayoutEditorProps {
@@ -72,6 +75,8 @@ export interface LayoutEditorProps {
   customTypes?: readonly CustomTypeOption[];
   /** Localized text of the grid dialog; missing entries fall back to English. */
   gridMessages?: Partial<GridDialogMessages>;
+  /** Localized text of the drawing size dialog; falls back to English. */
+  sizeMessages?: Partial<SizeDialogMessages>;
   fitToScreenLabel?: string;
   zoomLabel?: string;
   cursorLabel?: string;
@@ -101,6 +106,7 @@ export function LayoutEditor({
   positionMessages,
   customTypes,
   gridMessages,
+  sizeMessages,
   fitToScreenLabel = "Fit to screen",
   zoomLabel = "Zoom",
   cursorLabel = "Pointer coordinates",
@@ -129,6 +135,7 @@ export function LayoutEditor({
   const selectedId = selectedIds.length === 1 ? (selectedIds[0] ?? null) : null;
   const [tool, setTool] = useState<"select" | "rectangle">("select");
   const [gridOpen, setGridOpen] = useState(false);
+  const [sizeOpen, setSizeOpen] = useState(false);
   const cursor = useRef<CursorPositionHandle>(null);
   const scene = useRef<SceneHandle>(null);
   function setSelection(next: readonly string[]) {
@@ -221,6 +228,30 @@ export function LayoutEditor({
     setTool("select");
     scene.current?.focus();
   }
+  function fitAfterRender() {
+    // The scene fits the document it was last rendered with.
+    requestAnimationFrame(() => scene.current?.fit());
+  }
+  function replaceDocument(document: LayoutDocument) {
+    cancelInteractions();
+    history.replace(document);
+    setSelection([]);
+    setTool("select");
+    fitAfterRender();
+  }
+  function openSize() {
+    cancelInteractions();
+    setSizeOpen(true);
+  }
+  function closeSize() {
+    setSizeOpen(false);
+    scene.current?.focus();
+  }
+  function resizeDrawing(size: { width: number; height: number }) {
+    history.resizeDocument(size);
+    closeSize();
+    fitAfterRender();
+  }
   function openGrid() {
     if (!selectedId) return;
     cancelInteractions();
@@ -306,6 +337,7 @@ export function LayoutEditor({
     rotateRectangle: rotate,
     setRectangleLabel: setLabel,
     setRectangleColor: setColor,
+    replaceDocument,
     undo,
     redo,
   }));
@@ -536,15 +568,30 @@ export function LayoutEditor({
         )}
       </div>
       <div className="le-editor__status">
-        <span>
+        <button
+          type="button"
+          data-drawing-size
+          onClick={openSize}
+          aria-label={`${sizeMessages?.title ?? "Drawing size"}: ${history.document.width} × ${history.document.height}`}
+          title={sizeMessages?.title ?? "Drawing size"}
+        >
           {history.document.width} × {history.document.height}
-        </span>
+        </button>
         <button type="button" onClick={fitToScreen}>
           {fitToScreenLabel}
         </button>
         <span aria-label={zoomLabel}>{Math.round(zoom * 1000) / 10}%</span>
         <CursorPosition ref={cursor} label={cursorLabel} />
       </div>
+      {sizeOpen && (
+        <SizeDialog
+          width={history.document.width}
+          height={history.document.height}
+          messages={sizeMessages}
+          onSubmit={resizeDrawing}
+          onClose={closeSize}
+        />
+      )}
       {gridOpen && selected && (
         <GridDialog
           key={selected.id}

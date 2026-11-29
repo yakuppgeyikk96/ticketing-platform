@@ -7,6 +7,7 @@ import { resizeCursor } from "./resizePreview.ts";
 import { getRectangleCorner } from "../core/geometry.ts";
 import { PositionPanel } from "./PositionPanel.tsx";
 import { GridDialog } from "./GridDialog.tsx";
+import { SizeDialog } from "./SizeDialog.tsx";
 import { MultiSelectionPanel } from "./PositionPanel.tsx";
 import { Scene, type SceneInteraction } from "./Scene.tsx";
 import { LayerList } from "./LayerList.tsx";
@@ -589,4 +590,39 @@ test("the editable scene has a default cursor and a hidden area-selection box", 
     <Scene document={twoRectangles()} label="Plan" />,
   );
   assert.notInclude(preview, "data-area-selection");
+});
+
+test("the drawing size is a button and its dialog starts from the current size", () => {
+  const editor = renderToStaticMarkup(
+    <LayoutEditor
+      initialDocument={document()}
+      label="Plan"
+      sizeMessages={{ title: "Çizim boyutu" }}
+    />,
+  );
+  assert.match(
+    editor,
+    /<button[^>]*data-drawing-size[^>]*aria-label="Çizim boyutu: 1200 × 800"[^>]*>1200 × 800<\/button>/,
+  );
+
+  const fail = () => {
+    throw new Error("Rendering must not edit the document");
+  };
+  const dialog = renderToStaticMarkup(
+    <SizeDialog
+      width={1600}
+      height={900}
+      messages={{ title: "Çizim boyutu", width: "Genişlik" }}
+      onSubmit={fail}
+      onClose={fail}
+    />,
+  );
+  assert.include(dialog, "Çizim boyutu");
+  assert.include(dialog, ">Genişlik</label>");
+  assert.include(dialog, 'value="1600"');
+  assert.include(dialog, 'value="900"');
+  // Untranslated entries fall back to English; valid values enable Apply.
+  assert.include(dialog, ">Height</label>");
+  assert.match(dialog, /<button type="submit" data-primary="true">Apply/);
+  assert.notMatch(dialog, /aria-invalid="true"/);
 });
