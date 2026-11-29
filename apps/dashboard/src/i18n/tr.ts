@@ -45,6 +45,8 @@ export const tr = {
       layoutVersionChanged:
         "Bu sürüm sen açtıktan sonra başka biri tarafından değiştirildi",
       layoutVersionNotDraft: "Yalnızca taslak sürümler düzenlenebilir",
+      layoutNotPublishable:
+        "Çizim yayınlanamıyor. Satılabilir öğelerin etiketlerini kontrol edin.",
       bodyTooLarge: "Gönderilen veri çok büyük",
     },
   },
@@ -269,6 +271,19 @@ export const tr = {
         "Güncel sürümü yüklerseniz kaydedilmemiş çizim değişiklikleri kaybolur.",
       reloadConfirm: "Yükle ve değişiklikleri at",
       readOnly: "Bu sürüm salt okunur olarak görüntüleniyor.",
+      publish: "Yayınla",
+      publishNeedsSave: "Yayınlamak için önce değişiklikleri kaydedin.",
+      publishTitle: "Bu sürüm yayınlansın mı?",
+      publishMessage:
+        "Yayınlanan sürüm bir daha düzenlenemez. Değişiklik için yeni bir taslak açmanız gerekir.",
+      publishConfirm: "Yayınla",
+      publishIssues: {
+        title: "Bu çizim henüz yayınlanamaz:",
+        noSellable:
+          "Satılabilir öğe yok. En az bir öğenin türünü Koltuk ya da Alan yapın.",
+        emptyLabels: "Etiketi boş olan satılabilir öğe sayısı: {{n}}",
+        duplicateLabel: "“{{label}}” etiketi {{n}} öğede kullanılmış",
+      },
       undo: "Geri al",
       fullscreen: "Tam ekran",
       exitFullscreen: "Tam ekrandan çık",

@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   layoutDocumentSchema,
+  layoutPublishIssues,
   layoutVersionCustomTypes,
   type SaveSpaceLayoutDocumentInput,
   type SpaceLayoutVersion,
@@ -21,6 +22,10 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/Button.tsx";
 import { describeError } from "../../api/errors.ts";
 import { saveBlock } from "./saveState.ts";
+import {
+  summarizePublishIssues,
+  type PublishIssueSummary,
+} from "./publishIssues.ts";
 import styles from "./LayoutVersionDrawing.module.css";
 
 function UnsavedDrawingGuard() {
@@ -64,6 +69,8 @@ interface Props {
   fileName: string;
   canEdit: boolean;
   onSave: (input: SaveSpaceLayoutDocumentInput) => Promise<number>;
+  // Success turns the version read-only through the `version` prop.
+  onPublish: (expectedRevision: number) => Promise<void>;
   // Fetches the current version and remounts this component with it.
   onReload: () => Promise<void>;
 }
@@ -74,6 +81,7 @@ export function LayoutVersionDrawing({
   fileName,
   canEdit,
   onSave,
+  onPublish,
   onReload,
 }: Props) {
   const { t } = useTranslation();
@@ -102,6 +110,10 @@ export function LayoutVersionDrawing({
   const [reloading, setReloading] = useState(false);
   const [reloadError, setReloadError] = useState<unknown>(null);
   const [invalidDocument, setInvalidDocument] = useState<boolean>(false);
+  const [publishIssues, setPublishIssues] =
+    useState<PublishIssueSummary | null>(null);
+  const [confirmingPublish, setConfirmingPublish] = useState(false);
+  const [publishing, setPublishing] = useState(false);
 
   async function reload() {
     setReloading(true);
@@ -171,8 +183,44 @@ export function LayoutVersionDrawing({
     }
   }
 
+  // Checked here first so an unpublishable drawing costs no request and no
+  // confirmation. The server runs the same check and has the final word.
+  function startPublish() {
+    if (dirty || saving || block) return;
+
+    const parsed = layoutDocumentSchema.safeParse(current);
+    if (!parsed.success) {
+      setInvalidDocument(true);
+      return;
+    }
+
+    const issues = layoutPublishIssues(parsed.data);
+    if (issues.length > 0) {
+      setPublishIssues(summarizePublishIssues(issues));
+      return;
+    }
+    setPublishIssues(null);
+    setConfirmingPublish(true);
+  }
+
+  async function publish() {
+    setPublishing(true);
+    setError(null);
+    try {
+      await onPublish(baseline.revision);
+    } catch (err) {
+      // A changed or already published version lands in the same reload flow
+      // as a refused save.
+      setError(err);
+    } finally {
+      setPublishing(false);
+      setConfirmingPublish(false);
+    }
+  }
+
   function onDocumentChange(document: LayoutDocument) {
     setInvalidDocument(false);
+    setPublishIssues(null);
     setCurrent(document);
   }
 
@@ -190,6 +238,15 @@ export function LayoutVersionDrawing({
             onClick={() => void save()}
           >
             {t("layouts.editor.save")}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={dirty || saving || block !== null}
+            title={dirty ? t("layouts.editor.publishNeedsSave") : undefined}
+            onClick={startPublish}
+          >
+            {t("layouts.editor.publish")}
           </Button>
           <Button
             type="button"
@@ -274,6 +331,52 @@ export function LayoutVersionDrawing({
             </Button>
           </div>
         </Dialog>
+      )}
+      {confirmingPublish && (
+        <Dialog
+          open
+          title={t("layouts.editor.publishTitle")}
+          closeLabel={t("common.cancel")}
+          onClose={() => setConfirmingPublish(false)}
+        >
+          <p>{t("layouts.editor.publishMessage")}</p>
+          <div className={styles.saveBar}>
+            <Button
+              variant="secondary"
+              onClick={() => setConfirmingPublish(false)}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button busy={publishing} onClick={() => void publish()}>
+              {t("layouts.editor.publishConfirm")}
+            </Button>
+          </div>
+        </Dialog>
+      )}
+      {editable && publishIssues && (
+        <div role="alert" className={styles.issues}>
+          <p>{t("layouts.editor.publishIssues.title")}</p>
+          <ul>
+            {publishIssues.noSellable && (
+              <li>{t("layouts.editor.publishIssues.noSellable")}</li>
+            )}
+            {publishIssues.emptyLabels > 0 && (
+              <li>
+                {t("layouts.editor.publishIssues.emptyLabels", {
+                  n: publishIssues.emptyLabels,
+                })}
+              </li>
+            )}
+            {publishIssues.duplicates.map(({ label, count }) => (
+              <li key={label}>
+                {t("layouts.editor.publishIssues.duplicateLabel", {
+                  label,
+                  n: count,
+                })}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {editable && importError && <p role="alert">{importError}</p>}
       {editable && (

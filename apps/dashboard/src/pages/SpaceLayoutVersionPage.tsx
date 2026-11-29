@@ -11,7 +11,9 @@ import { ApiError } from "../api/client.ts";
 import { describeError } from "../api/errors.ts";
 import {
   getSpaceLayoutVersion,
+  publishSpaceLayoutVersion,
   saveSpaceLayoutDocument,
+  spaceLayoutKeys,
   spaceLayoutVersionQuery,
 } from "../api/space-layouts.ts";
 import { PageHeader } from "../components/PageHeader.tsx";
@@ -82,6 +84,22 @@ export function SpaceLayoutVersionPage() {
     return saved.version.revision;
   };
 
+  const handlePublish = async (expectedRevision: number) => {
+    const published = await publishSpaceLayoutVersion(
+      organization.id,
+      venueId,
+      spaceId,
+      layoutId,
+      versionId,
+      { expectedRevision },
+    );
+    queryClient.setQueryData(versionQuery.queryKey, published);
+    // The list shows each layout's draft and published versions.
+    void queryClient.invalidateQueries({
+      queryKey: spaceLayoutKeys.list(organization.id, venueId, spaceId),
+    });
+  };
+
   // Fetched directly, not through the query: a failed refetch would put the
   // query in its error state and unmount the drawing the user still has open.
   const handleReload = async () => {
@@ -110,6 +128,7 @@ export function SpaceLayoutVersionPage() {
         fileName={`${slugify(layout.name) || "layout"}-v${version.version}.json`}
         version={version}
         onSave={handleSave}
+        onPublish={handlePublish}
         onReload={handleReload}
         canEdit={organization.role === "owner" || organization.role === "admin"}
         label={t("layouts.drawingLabel", {

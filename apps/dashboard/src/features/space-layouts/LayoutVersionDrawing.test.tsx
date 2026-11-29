@@ -23,6 +23,7 @@ test("editable drafts open the real editor with version dimensions and a disable
     <LayoutVersionDrawing
       onSave={vi.fn()}
       onReload={vi.fn()}
+      onPublish={vi.fn()}
       fileName="plan-v1.json"
       version={version("draft")}
       label="Salon planı"
@@ -33,6 +34,7 @@ test("editable drafts open the real editor with version dimensions and a disable
   expect(html).toContain('aria-label="Salon planı"');
   expect(html).toContain('width="1600" height="900"');
   expect(html).toMatch(/<button[^>]*disabled[^>]*>Kaydet<\/button>/);
+  expect(html).toContain(">Yayınla</button>");
   expect(html).toContain(">JSON içe aktar</button>");
   expect(html).toContain(">JSON dışa aktar</button>");
   expect(html).toMatch(/<input[^>]*type="file"[^>]*hidden/);
@@ -51,6 +53,7 @@ test("published and archived versions have no editor or editing controls", () =>
       <LayoutVersionDrawing
         onSave={vi.fn()}
         onReload={vi.fn()}
+        onPublish={vi.fn()}
         fileName="plan-v1.json"
         version={version(status)}
         label="Salt okunur plan"
@@ -69,6 +72,7 @@ test("users without edit permission see only a preview even for a draft", () => 
     <LayoutVersionDrawing
       onSave={vi.fn()}
       onReload={vi.fn()}
+      onPublish={vi.fn()}
       fileName="plan-v1.json"
       version={version("draft")}
       label="Plan"
@@ -120,6 +124,7 @@ test.each([true, false])(
       <LayoutVersionDrawing
         onSave={vi.fn()}
         onReload={vi.fn()}
+        onPublish={vi.fn()}
         fileName="plan-v1.json"
         version={draft}
         label="Plan"

@@ -13,6 +13,18 @@
   margin: 0;
   color: var(--color-text-muted);
 }
+.issues {
+  padding: var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--space-2);
+}
+.issues p,
+.issues ul {
+  margin: 0;
+}
+.issues ul {
+  padding-left: var(--space-4);
+}
 .hint {
   font-size: 12px;
   color: var(--color-text-muted);

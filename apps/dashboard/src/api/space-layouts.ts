@@ -5,6 +5,7 @@ import {
   spaceLayoutVersionResponseSchema,
   type CreateSpaceLayoutInput,
   type CreateSpaceLayoutResponse,
+  type PublishSpaceLayoutVersionInput,
   type SaveSpaceLayoutDocumentInput,
   type SpaceLayoutsResponse,
   type SpaceLayoutVersionResponse,
@@ -144,5 +145,27 @@ export function spaceLayoutVersionQuery(
         layoutId,
         versionId,
       ),
+  });
+}
+
+export async function publishSpaceLayoutVersion(
+  organizationId: string,
+  venueId: string,
+  spaceId: string,
+  layoutId: string,
+  versionId: string,
+  body: PublishSpaceLayoutVersionInput,
+): Promise<SpaceLayoutVersionResponse> {
+  const path = versionPath(
+    organizationId,
+    venueId,
+    spaceId,
+    layoutId,
+    versionId,
+  );
+  return await request(`${path}/publish`, {
+    method: "POST",
+    response: spaceLayoutVersionResponseSchema,
+    body,
   });
 }

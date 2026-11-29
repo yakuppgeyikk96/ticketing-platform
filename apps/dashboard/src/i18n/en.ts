@@ -51,6 +51,8 @@ export const en: Messages<typeof tr> = {
       layoutVersionChanged:
         "Someone else changed this version after you opened it",
       layoutVersionNotDraft: "Only draft versions can be edited",
+      layoutNotPublishable:
+        "The drawing cannot be published. Check the labels of its sellable elements.",
       bodyTooLarge: "The data sent is too large",
     },
   },
@@ -275,6 +277,19 @@ export const en: Messages<typeof tr> = {
         "Loading the latest version discards your unsaved drawing changes.",
       reloadConfirm: "Load and discard changes",
       readOnly: "This version is displayed in read-only mode.",
+      publish: "Publish",
+      publishNeedsSave: "Save your changes before publishing.",
+      publishTitle: "Publish this version?",
+      publishMessage:
+        "A published version can no longer be edited. To change it you will need to start a new draft.",
+      publishConfirm: "Publish",
+      publishIssues: {
+        title: "This drawing cannot be published yet:",
+        noSellable:
+          "Nothing is sellable. Set the type of at least one element to Seat or Area.",
+        emptyLabels: "Sellable elements with an empty label: {{n}}",
+        duplicateLabel: "The label “{{label}}” is used by {{n}} elements",
+      },
       undo: "Undo",
       fullscreen: "Full screen",
       exitFullscreen: "Exit full screen",
