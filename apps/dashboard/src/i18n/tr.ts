@@ -239,6 +239,16 @@ export const tr = {
   layouts: {
     editor: {
       save: "Kaydet",
+      import: "JSON içe aktar",
+      export: "JSON dışa aktar",
+      importInvalidJson: "Dosya geçerli bir JSON değil. Çiziminiz değişmedi.",
+      importInvalidDocument:
+        "Dosya geçerli bir çizim içermiyor. Çiziminiz değişmedi.",
+      size: {
+        title: "Çizim boyutu",
+        hint: "Öğeler yerinde kalır. Çizimi küçültürseniz bazıları sınırın dışında kalabilir; hiçbiri silinmez.",
+        submit: "Uygula",
+      },
       saving: "Kaydediliyor…",
       unsaved: "Kaydedilmemiş değişiklikler",
       saved: "Kaydedildi",

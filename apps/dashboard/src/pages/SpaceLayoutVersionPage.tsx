@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type {
-  SaveSpaceLayoutDocumentInput,
-  UserOrganization,
+import {
+  slugify,
+  type SaveSpaceLayoutDocumentInput,
+  type UserOrganization,
 } from "@ticketing/contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -103,7 +104,10 @@ export function SpaceLayoutVersionPage() {
         description={`${t("layouts.version", { n: version.version })} · ${t(`layouts.status.${version.status}`)} · ${version.width} × ${version.height}`}
       />
       <LayoutVersionDrawing
-        key={`${organization.id}:${version.id}:${version.width}:${version.height}:${reloads}`}
+        // Not keyed by size: saving a resized drawing must keep the editor and
+        // its undo history.
+        key={`${organization.id}:${version.id}:${reloads}`}
+        fileName={`${slugify(layout.name) || "layout"}-v${version.version}.json`}
         version={version}
         onSave={handleSave}
         onReload={handleReload}

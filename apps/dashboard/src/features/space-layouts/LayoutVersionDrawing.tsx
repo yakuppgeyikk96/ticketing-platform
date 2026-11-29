@@ -1,10 +1,18 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type {
   SaveSpaceLayoutDocumentInput,
   SpaceLayoutVersion,
 } from "@ticketing/contracts";
-import type { LayoutDocument } from "@ticketing/layout-editor";
-import { LayoutEditor, LayoutPreview } from "@ticketing/layout-editor/react";
+import {
+  parseDocument,
+  serializeDocument,
+  type LayoutDocument,
+} from "@ticketing/layout-editor";
+import {
+  LayoutEditor,
+  LayoutPreview,
+  type LayoutEditorHandle,
+} from "@ticketing/layout-editor/react";
 import { useBeforeUnload, useBlocker } from "react-router";
 import { Dialog } from "../../components/Dialog.tsx";
 import { useTranslation } from "react-i18next";
@@ -54,6 +62,8 @@ function UnsavedDrawingGuard() {
 interface Props {
   version: SpaceLayoutVersion;
   label: string;
+  // Name of the file an export downloads, with its extension.
+  fileName: string;
   canEdit: boolean;
   onSave: (input: SaveSpaceLayoutDocumentInput) => Promise<number>;
   // Fetches the current version and remounts this component with it.
@@ -63,11 +73,15 @@ interface Props {
 export function LayoutVersionDrawing({
   version,
   label,
+  fileName,
   canEdit,
   onSave,
   onReload,
 }: Props) {
   const { t } = useTranslation();
+  const editor = useRef<LayoutEditorHandle>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [importError, setImportError] = useState<string | null>(null);
 
   const document: LayoutDocument = version.document ?? {
     formatVersion: 1,
@@ -103,6 +117,35 @@ export function LayoutVersionDrawing({
     }
   }
 
+  // An import replaces the drawing in the editor only. It arrives here as an
+  // ordinary document change, so it is unsaved and can be undone.
+  async function importFile(file: File) {
+    setImportError(null);
+    try {
+      // parseDocument throws on malformed JSON and on an invalid drawing.
+      editor.current?.replaceDocument(parseDocument(await file.text()));
+    } catch (err) {
+      setImportError(
+        t(
+          err instanceof SyntaxError
+            ? "layouts.editor.importInvalidJson"
+            : "layouts.editor.importInvalidDocument",
+        ),
+      );
+    }
+  }
+
+  function exportFile() {
+    const url = URL.createObjectURL(
+      new Blob([serializeDocument(current)], { type: "application/json" }),
+    );
+    const link = window.document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function save() {
     if (!dirty || saving || block) return;
     setSaving(true);
@@ -135,6 +178,28 @@ export function LayoutVersionDrawing({
           >
             {t("layouts.editor.save")}
           </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => fileInput.current?.click()}
+          >
+            {t("layouts.editor.import")}
+          </Button>
+          <Button type="button" variant="secondary" onClick={exportFile}>
+            {t("layouts.editor.export")}
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              // Cleared so choosing the same file again fires a change.
+              event.currentTarget.value = "";
+              if (file) void importFile(file);
+            }}
+          />
           {block ? (
             <>
               <span role="alert">
@@ -195,13 +260,23 @@ export function LayoutVersionDrawing({
           </div>
         </Dialog>
       )}
+      {editable && importError && <p role="alert">{importError}</p>}
       {editable && (
         <p className={styles.hint}>{t("layouts.editor.modifierHint")}</p>
       )}
       <div className={styles.workspace}>
         {editable ? (
           <LayoutEditor
+            ref={editor}
             initialDocument={current}
+            sizeMessages={{
+              title: t("layouts.editor.size.title"),
+              width: t("layouts.editor.width"),
+              height: t("layouts.editor.height"),
+              hint: t("layouts.editor.size.hint"),
+              submit: t("layouts.editor.size.submit"),
+              cancel: t("common.cancel"),
+            }}
             onDocumentChange={setCurrent}
             label={label}
             undoLabel={t("layouts.editor.undo")}

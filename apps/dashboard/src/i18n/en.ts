@@ -244,6 +244,17 @@ export const en: Messages<typeof tr> = {
   layouts: {
     editor: {
       save: "Save",
+      import: "Import JSON",
+      export: "Export JSON",
+      importInvalidJson:
+        "The file is not valid JSON. Your drawing was not changed.",
+      importInvalidDocument:
+        "The file does not contain a valid drawing. Your drawing was not changed.",
+      size: {
+        title: "Drawing size",
+        hint: "Elements keep their position. Making the drawing smaller can leave some outside its edge; none are deleted.",
+        submit: "Apply",
+      },
       saving: "Saving…",
       unsaved: "Unsaved changes",
       saved: "Saved",
