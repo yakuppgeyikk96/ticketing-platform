@@ -10,12 +10,14 @@ import {
   spaceLayoutVersionParamsSchema,
   spaceLayoutVersionResponseSchema,
   saveSpaceLayoutDocumentBodySchema,
+  publishSpaceLayoutVersionBodySchema,
 } from "@ticketing/contracts";
 import {
   createSpaceLayout,
   listSpaceLayouts,
   getSpaceLayoutVersion,
   saveSpaceLayoutDocument,
+  publishSpaceLayoutVersion,
 } from "../space-layouts/service.ts";
 import { NotFoundError } from "../errors.ts";
 
@@ -116,6 +118,34 @@ export const spaceLayoutsRoutes: FastifyPluginCallbackZod = (fastify) => {
     },
     async (request) => {
       return await saveSpaceLayoutDocument(
+        fastify.db,
+        request.params,
+        request.body,
+      );
+    },
+  );
+
+  fastify.post(
+    "/:layoutId/versions/:versionId/publish",
+    {
+      onRequest: requireAuth,
+      preHandler: requireRoles("owner", "admin"),
+      schema: {
+        params: spaceLayoutVersionParamsSchema,
+        body: publishSpaceLayoutVersionBodySchema,
+        response: {
+          200: spaceLayoutVersionResponseSchema,
+          400: problemSchema,
+          401: problemSchema,
+          403: problemSchema,
+          404: problemSchema,
+          409: problemSchema,
+          422: problemSchema,
+        },
+      },
+    },
+    async (request) => {
+      return await publishSpaceLayoutVersion(
         fastify.db,
         request.params,
         request.body,

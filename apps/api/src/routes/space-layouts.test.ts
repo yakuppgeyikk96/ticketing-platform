@@ -497,6 +497,260 @@ test("saving rejects missing and mismatched path relationships", async () => {
   await assertUntouched(other.version.id);
 });
 
+function publish(
+  actor: Actor | null,
+  layoutId: string,
+  versionId: string,
+  payload: unknown,
+  params: { venueId?: string; spaceId?: string } = {},
+) {
+  return app.inject({
+    method: "POST",
+    url: `/organizations/${org}/venues/${params.venueId ?? venueId}/spaces/${params.spaceId ?? spaceId}/layouts/${layoutId}/versions/${versionId}/publish`,
+    headers: actor ? { cookie: actor.cookie } : {},
+    payload: payload as Record<string, unknown>,
+  });
+}
+
+// One seat per label, each with its own id, so a test controls exactly which
+// labels are empty or clash.
+function seatDrawing(labels: string[]) {
+  return {
+    formatVersion: 1,
+    width: 1200,
+    height: 800,
+    elements: labels.map((label, index) => ({
+      id: `seat-${index}`,
+      type: "rectangle",
+      x: 40 + index * 40,
+      y: 40,
+      width: 30,
+      height: 30,
+      rotation: 0,
+      label,
+      style: {
+        fill: "#e2e8f0",
+        stroke: "#111827",
+        strokeWidth: 1,
+        textColor: "#111827",
+      },
+      customType: "seat",
+    })),
+  };
+}
+
+// A draft whose drawing was saved once, so its revision is 1.
+async function createDrawnDraft(document: unknown) {
+  const draft = await createDraft();
+  const saved = await save(owner, draft.layout.id, draft.version.id, {
+    document,
+    expectedRevision: 0,
+  });
+  assert.equal(saved.statusCode, 200);
+  return draft;
+}
+
+async function storedVersion(versionId: string) {
+  const [row] = await app.db
+    .select({
+      status: spaceLayoutVersions.status,
+      document: spaceLayoutVersions.document,
+      revision: spaceLayoutVersions.revision,
+    })
+    .from(spaceLayoutVersions)
+    .where(eq(spaceLayoutVersions.id, versionId));
+  return row;
+}
+
+test("owner and admin publish a draft, which then accepts no more changes", async () => {
+  for (const actor of [owner, admin]) {
+    const document = seatDrawing(["A1", "A2"]);
+    const { layout, version } = await createDrawnDraft(document);
+
+    const res = await publish(actor, layout.id, version.id, {
+      expectedRevision: 1,
+    });
+    assert.equal(res.statusCode, 200);
+    const published = spaceLayoutVersionResponseSchema.parse(
+      res.json(),
+    ).version;
+    assert.equal(published.status, "published");
+    // Publishing is not an edit: the drawing and its revision stay as saved.
+    assert.equal(published.revision, 1);
+    assert.deepEqual(published.document, document);
+    assert.deepEqual(await storedVersion(version.id), {
+      status: "published",
+      document,
+      revision: 1,
+    });
+
+    const again = await publish(actor, layout.id, version.id, {
+      expectedRevision: 1,
+    });
+    const edit = await save(actor, layout.id, version.id, {
+      document: seatDrawing(["B1"]),
+      expectedRevision: 1,
+    });
+    for (const rejected of [again, edit]) {
+      assert.equal(rejected.statusCode, 409);
+      assert.equal(
+        problemSchema.parse(rejected.json()).type,
+        "/problems/layout-version-not-draft",
+      );
+    }
+    assert.deepEqual((await storedVersion(version.id))?.document, document);
+  }
+});
+
+test("publishing requires a session and the owner or admin role", async () => {
+  const { layout, version } = await createDrawnDraft(seatDrawing(["A1"]));
+  for (const [actor, status, type] of [
+    [null, 401, "/problems/unauthenticated"],
+    [staff, 403, "/problems/insufficient-role"],
+    [outsider, 404, "/problems/organization-not-found"],
+  ] as const) {
+    const res = await publish(actor, layout.id, version.id, {
+      expectedRevision: 1,
+    });
+    assert.equal(res.statusCode, status);
+    assert.equal(problemSchema.parse(res.json()).type, type);
+  }
+  assert.equal((await storedVersion(version.id))?.status, "draft");
+});
+
+test("a drawing that cannot be sold is not published and every reason is listed", async () => {
+  const noSellable = [{ field: "", message: "no-sellable-elements" }];
+  const cases = [
+    // Never drawn: there is no document at all.
+    { document: null, errors: noSellable },
+    // Only decoration.
+    { document: stageDrawing(1200, 800), errors: noSellable },
+    {
+      document: seatDrawing(["A1", " ", "A1", "A2"]),
+      errors: [
+        { field: "seat-0", message: "duplicate-label" },
+        { field: "seat-1", message: "empty-label" },
+        { field: "seat-2", message: "duplicate-label" },
+      ],
+    },
+  ];
+  for (const { document, errors } of cases) {
+    const { layout, version } = document
+      ? await createDrawnDraft(document)
+      : await createDraft();
+    const expectedRevision = document ? 1 : 0;
+
+    const res = await publish(owner, layout.id, version.id, {
+      expectedRevision,
+    });
+    assert.equal(res.statusCode, 422);
+    const problem = problemSchema.parse(res.json());
+    assert.equal(problem.type, "/problems/layout-not-publishable");
+    const byField = (a: { field: string }, b: { field: string }) =>
+      a.field.localeCompare(b.field);
+    assert.deepEqual(problem.errors?.toSorted(byField), errors);
+    assert.deepEqual(await storedVersion(version.id), {
+      status: "draft",
+      document,
+      revision: expectedRevision,
+    });
+  }
+});
+
+test("a stale publish is a conflict, even when the newer drawing has problems", async () => {
+  // The user decided to publish revision 0; what is stored is revision 1, a
+  // drawing they have not seen. Its problems are not theirs to read.
+  for (const document of [seatDrawing(["A1"]), seatDrawing(["A1", "A1"])]) {
+    const { layout, version } = await createDrawnDraft(document);
+    const res = await publish(owner, layout.id, version.id, {
+      expectedRevision: 0,
+    });
+    assert.equal(res.statusCode, 409);
+    assert.equal(
+      problemSchema.parse(res.json()).type,
+      "/problems/layout-version-changed",
+    );
+    assert.equal((await storedVersion(version.id))?.status, "draft");
+  }
+});
+
+test("a save racing a publish never changes what was published", async () => {
+  for (let round = 0; round < 10; round++) {
+    const checked = seatDrawing(["A1", "A2"]);
+    const { layout, version } = await createDrawnDraft(checked);
+    // The racing edit would not pass the publish check.
+    const unchecked = seatDrawing(["A1", "A1"]);
+
+    const [published, saved] = await Promise.all([
+      publish(owner, layout.id, version.id, { expectedRevision: 1 }),
+      save(admin, layout.id, version.id, {
+        document: unchecked,
+        expectedRevision: 1,
+      }),
+    ]);
+
+    const stored = await storedVersion(version.id);
+    if (published.statusCode === 200) {
+      assert.equal(saved.statusCode, 409);
+      assert.deepEqual(stored, {
+        status: "published",
+        document: checked,
+        revision: 1,
+      });
+    } else {
+      assert.equal(published.statusCode, 409);
+      assert.equal(saved.statusCode, 200);
+      assert.deepEqual(stored, {
+        status: "draft",
+        document: unchecked,
+        revision: 2,
+      });
+    }
+  }
+});
+
+test("publishing validates its body", async () => {
+  const { layout, version } = await createDrawnDraft(seatDrawing(["A1"]));
+  for (const payload of [
+    {},
+    { expectedRevision: -1 },
+    { expectedRevision: 1.5 },
+    { expectedRevision: "1" },
+    { expectedRevision: 1, document: seatDrawing(["B1"]) },
+  ]) {
+    const res = await publish(owner, layout.id, version.id, payload);
+    assert.equal(res.statusCode, 400, JSON.stringify(payload).slice(0, 60));
+    assert.equal(problemSchema.parse(res.json()).type, "/problems/validation");
+  }
+  assert.equal((await storedVersion(version.id))?.status, "draft");
+});
+
+test("publishing rejects missing and mismatched path relationships", async () => {
+  const { layout, version } = await createDrawnDraft(seatDrawing(["A1"]));
+  const other = await createDrawnDraft(seatDrawing(["A1"]));
+  const payload = { expectedRevision: 1 };
+  const responses = [
+    await publish(owner, randomUUID(), version.id, payload),
+    await publish(owner, layout.id, randomUUID(), payload),
+    await publish(owner, other.layout.id, version.id, payload),
+    await publish(owner, layout.id, version.id, payload, {
+      spaceId: otherSpaceId,
+    }),
+    await publish(owner, layout.id, version.id, payload, {
+      venueId: secondVenueId,
+    }),
+  ];
+  for (const res of responses) {
+    assert.equal(res.statusCode, 404);
+    assert.equal(
+      problemSchema.parse(res.json()).type,
+      "/problems/layout-version-not-found",
+    );
+  }
+  assert.equal((await storedVersion(version.id))?.status, "draft");
+  assert.equal((await storedVersion(other.version.id))?.status, "draft");
+});
+
 test("version detail requires a session and hides another organization's data", async () => {
   const created = await create(owner);
   assert.equal(created.statusCode, 201);

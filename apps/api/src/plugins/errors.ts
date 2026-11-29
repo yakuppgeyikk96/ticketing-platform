@@ -85,6 +85,7 @@ const errorsPlugin: FastifyPluginCallback = (app, _opts, done) => {
         title: err.title,
         status: err.status,
         ...(err.detail !== undefined && { detail: err.detail }),
+        ...(err.errors !== undefined && { errors: err.errors }),
       });
     }
 

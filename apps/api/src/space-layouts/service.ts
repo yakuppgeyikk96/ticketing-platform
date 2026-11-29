@@ -8,6 +8,8 @@ import {
   type SaveSpaceLayoutDocumentInput,
   spaceLayoutVersionResponseSchema,
   createSpaceLayoutResponseSchema,
+  type PublishSpaceLayoutVersionInput,
+  layoutPublishIssues,
 } from "@ticketing/contracts";
 import {
   isForeignKeyViolation,
@@ -18,7 +20,7 @@ import {
 } from "@ticketing/db";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { getSpace } from "../spaces/service.ts";
-import { NotFoundError, ConflictError } from "../errors.ts";
+import { NotFoundError, ConflictError, UnprocessableError } from "../errors.ts";
 
 const layoutColumns = {
   id: spaceLayouts.id,
@@ -137,6 +139,74 @@ export async function saveSpaceLayoutDocument(
   return spaceLayoutVersionResponseSchema.parse({
     layout: current.layout,
     version: saved,
+  });
+}
+
+export async function publishSpaceLayoutVersion(
+  db: Db,
+  params: SpaceLayoutVersionParams,
+  input: PublishSpaceLayoutVersionInput,
+): Promise<SpaceLayoutVersionResponse> {
+  const current = await getSpaceLayoutVersion(db, params);
+  if (!current) {
+    throw new NotFoundError(
+      "layout-version-not-found",
+      "Layout version not found",
+    );
+  }
+  if (current.version.status !== "draft") {
+    throw new ConflictError(
+      "layout-version-not-draft",
+      "Layout version is not draft",
+    );
+  }
+  if (current.version.revision !== input.expectedRevision) {
+    throw new ConflictError("layout-version-changed", "Layout version changed");
+  }
+
+  const document = current.version.document;
+  const issues = document
+    ? layoutPublishIssues(document)
+    : [{ code: "no-sellable-elements" } as const];
+  if (issues.length > 0) {
+    throw new UnprocessableError(
+      "layout-not-publishable",
+      "Layout not publishable",
+      undefined,
+      issues.map((issue) => ({
+        field: "elementId" in issue ? issue.elementId : "",
+        message: issue.code,
+      })),
+    );
+  }
+
+  const [published] = await db
+    .update(spaceLayoutVersions)
+    .set({
+      status: "published",
+      updatedAt: sql`now()`,
+    })
+    .where(
+      and(
+        eq(spaceLayoutVersions.id, params.versionId),
+        eq(spaceLayoutVersions.organizationId, params.organizationId),
+        eq(spaceLayoutVersions.layoutId, params.layoutId),
+        eq(spaceLayoutVersions.status, "draft"),
+        eq(spaceLayoutVersions.revision, input.expectedRevision),
+      ),
+    )
+    .returning(versionColumns);
+
+  if (!published) {
+    throw new ConflictError(
+      "layout-version-changed",
+      "The layout version changed since it was opened",
+    );
+  }
+
+  return spaceLayoutVersionResponseSchema.parse({
+    layout: current.layout,
+    version: published,
   });
 }
 

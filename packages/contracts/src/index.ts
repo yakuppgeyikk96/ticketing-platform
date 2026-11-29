@@ -424,6 +424,13 @@ export type SaveSpaceLayoutDocumentInput = z.input<
   typeof saveSpaceLayoutDocumentBodySchema
 >;
 
+export const publishSpaceLayoutVersionBodySchema = z.strictObject({
+  expectedRevision: layoutRevisionSchema,
+});
+export type PublishSpaceLayoutVersionInput = z.input<
+  typeof publishSpaceLayoutVersionBodySchema
+>;
+
 export const createSpaceLayoutBodySchema = z.object({
   name: z.string().trim().min(2).max(200),
   width: layoutDimensionSchema,

@@ -329,3 +329,25 @@ test("attack 13: an owner cannot overwrite another organization's drawing throug
   }
   assert.deepEqual(await victimDrawing(), { document: null, revision: 0 });
 });
+
+test("attack 14: an owner cannot publish another organization's layout through their own organization", async () => {
+  for (const url of layoutPaths()) {
+    const res = await app.inject({
+      method: "POST",
+      url: `${url}/publish`,
+      headers: { cookie: attacker.cookie },
+      payload: { expectedRevision: 0 },
+    });
+
+    assert.equal(res.statusCode, 404, url);
+    assert.equal(
+      problemSchema.parse(res.json()).type,
+      "/problems/layout-version-not-found",
+    );
+  }
+  const [row] = await app.db
+    .select({ status: spaceLayoutVersions.status })
+    .from(spaceLayoutVersions)
+    .where(eq(spaceLayoutVersions.id, victimPlan.versionId));
+  assert.deepEqual(row, { status: "draft" });
+});
